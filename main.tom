@@ -1,0 +1,55 @@
+# main.tom — Point d'entrée de Candide-NNUE (squelette : perft d'abord).
+
+import plateau
+import coups
+
+def ecrire(s: String):
+    let _r = stdout_write(s)
+
+def main() -> Int:
+    let mut pos = plateau.pos_depart()
+    ecrire("Candide-NNUE — squelette perft\n")
+    let mut continuer = true
+    while continuer:
+        match stdin_read_line():
+            Err(_):
+                continuer = false
+            Ok(ligne):
+                let mots = plateau.decouper(ligne)
+                if array_len[String](mots) > 0:
+                    let cmd = mots[0]
+                    if cmd == "position":
+                        if array_len[String](mots) > 1 and mots[1] == "startpos":
+                            pos = plateau.pos_depart()
+                        elif array_len[String](mots) > 7 and mots[1] == "fen":
+                            let mut fen = mots[2]
+                            let mut k = 3
+                            while k <= 7:
+                                fen = concat(fen, concat(" ", mots[k]))
+                                k = k + 1
+                            match plateau.pos_fen(fen):
+                                Ok(p):
+                                    pos = p
+                                Err(_):
+                                    let _u = 0
+                    elif cmd == "perft":
+                        if array_len[String](mots) > 1:
+                            let prof = unwrap_or_result[Int, ParseError](parse_int(mots[1]), 0)
+                            let debut = monotonic_ns()
+                            let n = coups.perft(pos, prof)
+                            let ms = (monotonic_ns() - debut) / 1000000
+                            ecrire(concat("perft ", concat(to_string(prof), concat(" = ", concat(to_string(n), concat(" (", concat(to_string(ms), " ms)\n")))))))
+                    elif cmd == "divide":
+                        if array_len[String](mots) > 1:
+                            let prof = unwrap_or_result[Int, ParseError](parse_int(mots[1]), 1)
+                            let liste = coups.coups_legaux(pos)
+                            let mut i = 0
+                            while i < array_len[Int](liste):
+                                let c = liste[i]
+                                let p2 = plateau.faire(pos, c)
+                                let n = coups.perft(p2, prof - 1)
+                                ecrire(concat(coups.coup_vers_uci(c), concat(": ", concat(to_string(n), "\n"))))
+                                i = i + 1
+                    elif cmd == "quit":
+                        continuer = false
+    return 0

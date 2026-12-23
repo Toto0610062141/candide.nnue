@@ -1,0 +1,402 @@
+# plateau.tom — Position, plateau, coups élémentaires (module de base de Candide-NNUE).
+#
+# Codes pièces (convention du module NNUE HalfKP) : 0 = case vide ;
+# 1..6 = Roi, Dame, Tour, Fou, Cavalier, Pion blancs ; 7..12 = mêmes pièces noires.
+# Un code pièce vaut type + 6 * couleur (type 1..6, couleur 0 = Blancs, 1 = Noirs).
+# Cases : a1 = 0, b1 = 1, ..., h8 = 63 (fichier = case % 8, rangée = case / 8).
+#
+# Un coup est encodé en un Int : depuis + 64*vers + 4096*promo + 65536*drapeau.
+# promo = 0 (pas de promotion) ou code de la pièce promue.
+# drapeau : 0 = normal, 1 = prise en passant, 2 = petit roque, 3 = grand roque,
+# 4 = double avance de pion.
+#
+# Les fonctions de ce module sont pures : faire() rend une NOUVELLE position,
+# l'ancienne n'est jamais modifiée (style immuable par défaut).
+
+import std.collections
+
+# --- Constantes nommées (TOM n'a pas de constantes : fonctions pures) ---
+
+pub def VIDE() -> Int:
+    return 0
+
+pub def T_ROI() -> Int:
+    return 1
+
+pub def T_DAME() -> Int:
+    return 2
+
+pub def T_TOUR() -> Int:
+    return 3
+
+pub def T_FOU() -> Int:
+    return 4
+
+pub def T_CAVALIER() -> Int:
+    return 5
+
+pub def T_PION() -> Int:
+    return 6
+
+pub def DR_NORMAL() -> Int:
+    return 0
+
+pub def DR_EP() -> Int:
+    return 1
+
+pub def DR_PETIT_ROQUE() -> Int:
+    return 2
+
+pub def DR_GRAND_ROQUE() -> Int:
+    return 3
+
+pub def DR_DOUBLE() -> Int:
+    return 4
+
+# --- Codes pièces ---
+
+pub def code_piece(t: Int, coul: Int) -> Int:
+    return t + 6 * coul
+
+pub def type_de(pc: Int) -> Int:
+    return (pc - 1) % 6 + 1
+
+pub def couleur_de(pc: Int) -> Int:
+    return (pc - 1) / 6
+
+# --- Cases ---
+
+pub def fichier_de(sq: Int) -> Int:
+    return sq % 8
+
+pub def rangee_de(sq: Int) -> Int:
+    return sq / 8
+
+pub def case_de(f: Int, r: Int) -> Int:
+    return r * 8 + f
+
+def case_valide(f: Int, r: Int) -> Bool:
+    return f >= 0 and f <= 7 and r >= 0 and r <= 7
+
+# --- Codec des coups ---
+
+pub def assembler(d: Int, v: Int, promo: Int, dra: Int) -> Int:
+    return d + 64 * v + 4096 * promo + 65536 * dra
+
+pub def m_depuis(c: Int) -> Int:
+    return c % 64
+
+pub def m_vers(c: Int) -> Int:
+    return (c / 64) % 64
+
+pub def m_promo(c: Int) -> Int:
+    return (c / 4096) % 16
+
+pub def m_drapeau(c: Int) -> Int:
+    return c / 65536
+
+# --- Position ---
+#
+# roque : droits de roque en bits UInt — 1 = petit roque Blancs, 2 = grand roque
+# Blancs, 4 = petit roque Noirs, 8 = grand roque Noirs.
+# ep : case de prise en passant (-1 si aucune). demi : demi-coups depuis la
+# dernière capture ou avance de pion (règle des 50 coups). numero : numéro du
+# coup complet (incrémenté après chaque coup des Noirs).
+
+pub struct Pos:
+    cases: Array[Int]
+    camp: Int
+    roque: UInt
+    ep: Int
+    demi: Int
+    roi_b: Int
+    roi_n: Int
+    numero: Int
+
+def pos_vide() -> Pos:
+    let mut cases = array_new[Int]()
+    let mut k = 0
+    while k < 64:
+        cases = array_push[Int](cases, 0)
+        k = k + 1
+    return Pos(cases, 0, 0x0, -1, 0, 0, 0, 1)
+
+# --- Découpage en mots (repris du module NNUE de référence) ---
+
+pub def decouper(s: String) -> Array[String]:
+    let mut mots = array_new[String]()
+    let mut cur = ""
+    let mut i = 0
+    while i <= byte_len(s):
+        if i == byte_len(s) or byte_at(s, i) <= 32:
+            if byte_len(cur) > 0:
+                mots = array_push[String](mots, cur)
+                cur = ""
+        else:
+            cur = concat(cur, unwrap_or_result[String, ParseError](string_from_bytes([int_to_uint(byte_at(s, i))]), ""))
+        i = i + 1
+    return mots
+
+# --- Conversion case <-> notation algébrique ---
+
+pub def analyser_case(s: String) -> Int:
+    if byte_len(s) < 2:
+        return -1
+    let f = byte_at(s, 0) - 97
+    let r = byte_at(s, 1) - 49
+    if f < 0 or f > 7 or r < 0 or r > 7:
+        return -1
+    return r * 8 + f
+
+pub def case_alg(sq: Int) -> String:
+    let octets = [int_to_uint(97 + fichier_de(sq)), int_to_uint(49 + rangee_de(sq))]
+    return unwrap_or_result[String, ParseError](string_from_bytes(octets), "??")
+
+# --- Lecture FEN ---
+
+def piece_depuis_fen(code: Int) -> Int:
+    if code == 75:
+        return 1
+    if code == 81:
+        return 2
+    if code == 82:
+        return 3
+    if code == 66:
+        return 4
+    if code == 78:
+        return 5
+    if code == 80:
+        return 6
+    if code == 107:
+        return 7
+    if code == 113:
+        return 8
+    if code == 114:
+        return 9
+    if code == 98:
+        return 10
+    if code == 110:
+        return 11
+    if code == 112:
+        return 12
+    return 0
+
+def fen_depart() -> String:
+    return "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+pub def pos_fen(fen: String) -> Result[Pos, String]:
+    let mots = decouper(fen)
+    if array_len[String](mots) < 4:
+        return Err("FEN incomplet")
+    let placement = mots[0]
+    let mut cases = array_new[Int]()
+    let mut k = 0
+    while k < 64:
+        cases = array_push[Int](cases, 0)
+        k = k + 1
+    let mut roi_b = -1
+    let mut roi_n = -1
+    let mut rang = 7
+    let mut fichier = 0
+    let mut i = 0
+    while i < byte_len(placement):
+        let code = byte_at(placement, i)
+        if code == 47:
+            rang = rang - 1
+            fichier = 0
+        elif code >= 49 and code <= 56:
+            fichier = fichier + code - 48
+        else:
+            let pc = piece_depuis_fen(code)
+            if pc == 0:
+                return Err("pièce inconnue dans le FEN")
+            let sq = rang * 8 + fichier
+            cases[sq] = pc
+            if pc == 1:
+                roi_b = sq
+            elif pc == 7:
+                roi_n = sq
+            fichier = fichier + 1
+        i = i + 1
+    if roi_b < 0 or roi_n < 0:
+        return Err("roi manquant dans le FEN")
+    let mut camp = 0
+    if mots[1] == "b":
+        camp = 1
+    let mut roque: UInt = 0x0
+    let droits = mots[2]
+    let mut j = 0
+    while j < byte_len(droits):
+        let c = byte_at(droits, j)
+        if c == 75:
+            roque = bit_or(roque, 0x1)
+        elif c == 81:
+            roque = bit_or(roque, 0x2)
+        elif c == 107:
+            roque = bit_or(roque, 0x4)
+        elif c == 113:
+            roque = bit_or(roque, 0x8)
+        j = j + 1
+    let mut ep = -1
+    if mots[3] != "-":
+        ep = analyser_case(mots[3])
+    let mut demi = 0
+    if array_len[String](mots) > 4:
+        demi = unwrap_or_result[Int, ParseError](parse_int(mots[4]), 0)
+    let mut numero = 1
+    if array_len[String](mots) > 5:
+        numero = unwrap_or_result[Int, ParseError](parse_int(mots[5]), 1)
+    return Ok(Pos(cases, camp, roque, ep, demi, roi_b, roi_n, numero))
+
+pub def pos_depart() -> Pos:
+    match pos_fen(fen_depart()):
+        Ok(p):
+            return p
+        Err(_):
+            return pos_vide()
+
+# --- Détection d'attaque ---
+#
+# est_attaquee(p, sq, par) : la case sq est-elle attaquée par le camp `par` ?
+# On part de la case cible et on regarde vers l'extérieur (pions, cavaliers,
+# roi, puis rayons glissants).
+
+def saut_atteint(p: Pos, f: Int, r: Int, df: Int, dr: Int, pc: Int) -> Bool:
+    let nf = f + df
+    let nr = r + dr
+    if nf < 0 or nf > 7 or nr < 0 or nr > 7:
+        return false
+    return p.cases[nr * 8 + nf] == pc
+
+def rayon_atteint(p: Pos, f: Int, r: Int, df: Int, dr: Int, par: Int, cherche: Int) -> Bool:
+    let mut nf = f + df
+    let mut nr = r + dr
+    while case_valide(nf, nr):
+        let pc = p.cases[nr * 8 + nf]
+        if pc != 0:
+            if couleur_de(pc) == par:
+                let t = type_de(pc)
+                if t == T_DAME() or t == cherche:
+                    return true
+            return false
+        nf = nf + df
+        nr = nr + dr
+    return false
+
+pub def est_attaquee(p: Pos, sq: Int, par: Int) -> Bool:
+    let f = fichier_de(sq)
+    let r = rangee_de(sq)
+    # pions
+    if par == 0:
+        if r > 0:
+            if f < 7 and p.cases[sq - 7] == code_piece(T_PION(), 0):
+                return true
+            if f > 0 and p.cases[sq - 9] == code_piece(T_PION(), 0):
+                return true
+    else:
+        if r < 7:
+            if f > 0 and p.cases[sq + 7] == code_piece(T_PION(), 1):
+                return true
+            if f < 7 and p.cases[sq + 9] == code_piece(T_PION(), 1):
+                return true
+    # cavaliers
+    let cav = code_piece(T_CAVALIER(), par)
+    if saut_atteint(p, f, r, 1, 2, cav) or saut_atteint(p, f, r, 2, 1, cav) or saut_atteint(p, f, r, 2, -1, cav) or saut_atteint(p, f, r, 1, -2, cav) or saut_atteint(p, f, r, -1, -2, cav) or saut_atteint(p, f, r, -2, -1, cav) or saut_atteint(p, f, r, -2, 1, cav) or saut_atteint(p, f, r, -1, 2, cav):
+        return true
+    # roi adverse adjacent
+    let roi = code_piece(T_ROI(), par)
+    let mut dr = -1
+    while dr <= 1:
+        let mut df = -1
+        while df <= 1:
+            if df != 0 or dr != 0:
+                if saut_atteint(p, f, r, df, dr, roi):
+                    return true
+            df = df + 1
+        dr = dr + 1
+    # rayons : tours/dames puis fous/dames
+    if rayon_atteint(p, f, r, 1, 0, par, T_TOUR()) or rayon_atteint(p, f, r, -1, 0, par, T_TOUR()) or rayon_atteint(p, f, r, 0, 1, par, T_TOUR()) or rayon_atteint(p, f, r, 0, -1, par, T_TOUR()):
+        return true
+    if rayon_atteint(p, f, r, 1, 1, par, T_FOU()) or rayon_atteint(p, f, r, 1, -1, par, T_FOU()) or rayon_atteint(p, f, r, -1, 1, par, T_FOU()) or rayon_atteint(p, f, r, -1, -1, par, T_FOU()):
+        return true
+    return false
+
+pub def est_en_chec(p: Pos, s: Int) -> Bool:
+    let mut sq = p.roi_b
+    if s == 1:
+        sq = p.roi_n
+    return est_attaquee(p, sq, 1 - s)
+
+# --- Coup joué ---
+#
+# faire(p, code) rend la position après le coup. Pure : nouvelle copie du
+# plateau (slice_array), l'ancienne position est intacte. C'est le seul
+# endroit qui construit une Pos « à la main » ; tout le reste compose.
+
+def sans_bits(x: UInt, m: UInt) -> UInt:
+    return bit_and(x, bit_not(m))
+
+pub def faire(p: Pos, code: Int) -> Pos:
+    let d = m_depuis(code)
+    let v = m_vers(code)
+    let promo = m_promo(code)
+    let dra = m_drapeau(code)
+    let mut cases = collections.slice_array[Int](p.cases, 0, 64)
+    let pc = p.cases[d]
+    let coul = couleur_de(pc)
+    let t = type_de(pc)
+    let mut capt = p.cases[v]
+    # prise en passant : le pion capturé n'est pas sur la case d'arrivée
+    if dra == DR_EP():
+        let mut capt_sq = v - 8
+        if coul == 1:
+            capt_sq = v + 8
+        capt = p.cases[capt_sq]
+        cases[capt_sq] = 0
+    cases[d] = 0
+    if promo != 0:
+        cases[v] = promo
+    else:
+        cases[v] = pc
+    # roque : la tour bouge aussi (cases déduites de la case d'arrivée du roi)
+    if dra == DR_PETIT_ROQUE():
+        cases[v + 1] = 0
+        cases[v - 1] = code_piece(T_TOUR(), coul)
+    elif dra == DR_GRAND_ROQUE():
+        cases[v - 2] = 0
+        cases[v + 1] = code_piece(T_TOUR(), coul)
+    # droits de roque
+    let mut rq = p.roque
+    if t == T_ROI():
+        if coul == 0:
+            rq = sans_bits(rq, 0x3)
+        else:
+            rq = sans_bits(rq, 0xC)
+    if d == 0 or v == 0:
+        rq = sans_bits(rq, 0x2)
+    if d == 7 or v == 7:
+        rq = sans_bits(rq, 0x1)
+    if d == 56 or v == 56:
+        rq = sans_bits(rq, 0x8)
+    if d == 63 or v == 63:
+        rq = sans_bits(rq, 0x4)
+    # case de prise en passant
+    let mut ep2 = -1
+    if dra == DR_DOUBLE():
+        ep2 = (d + v) / 2
+    # cases des rois
+    let mut roi_b2 = p.roi_b
+    let mut roi_n2 = p.roi_n
+    if t == T_ROI():
+        if coul == 0:
+            roi_b2 = v
+        else:
+            roi_n2 = v
+    # demi-coups (règle des 50 coups) et numéro de coup
+    let mut demi2 = p.demi + 1
+    if capt != 0 or t == T_PION():
+        demi2 = 0
+    let mut numero2 = p.numero
+    if coul == 1:
+        numero2 = p.numero + 1
+    return Pos(cases, 1 - p.camp, rq, ep2, demi2, roi_b2, roi_n2, numero2)
