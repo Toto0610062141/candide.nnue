@@ -129,6 +129,10 @@ def commande_bench(r: nnue.Reseau, prof: Int):
 
 def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[String]):
     let debut = monotonic_ns()
+    # position terminale (mat ou pat) : aucun coup légal, convention UCI 0000
+    if array_len[Int](coups.coups_legaux(pos)) == 0:
+        ecrire("bestmove 0000\n")
+        return
     let mut limite = debut + 60000000000
     let mut prof_max = 64
     let mut movetime = -1
