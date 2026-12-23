@@ -67,12 +67,17 @@ pub def div_tronc(a: Int, b: Int) -> Int:
         return a / b
     return -((-a) / b)
 
+# Enveloppe modulo 2^16 signée, SANS division (décalages de bits sur la
+# valeur absolue) : même résultat que la version du module de référence,
+# mais la division entière coûtait ~30 cycles par appel et l'appel avait
+# lieu 512 fois par évaluation. Parité re-prouvée par `evals` et `verif`.
 pub def enveloppe16(x: Int) -> Int:
-    let y = x - (x / 65536) * 65536
+    if x < 0:
+        return -enveloppe16(-x)
+    let u = bit_and(int_to_uint(x), 0xFFFF)
+    let y = uint_to_int(u)
     if y >= 32768:
         return y - 65536
-    if y < -32768:
-        return y + 65536
     return y
 
 pub def orient(c: Int, s: Int) -> Int:
@@ -287,27 +292,33 @@ pub def acc_apres(r: Reseau, acc: Array[Int], avant: plateau.Pos, apres: plateau
 
 # --- Passe avant ---
 #
-# Reprise à l'identique du module de référence : transform (enveloppe16 puis
-# ReLU écrêté [0,127]) de la perspective du camp au trait d'abord, couche 1
-# 512->32 ((somme/64) tronqué vers zéro, écrêté), couche 2 32->32 (idem),
-# sortie (biais + somme)/16 tronqué vers zéro. Le transform est fusionné dans
-# la couche 1 : v0 porte sur acc[camp], v1 sur acc[1-camp], aux mêmes positions
-# de poids que le tableau d'entrée du module de référence.
+# Reprise à l'identique du module de référence : le transform (enveloppe16
+# puis ReLU écrêté [0,127]) est calculé UNE fois dans entree[512] — perspective
+# du camp au trait d'abord (positions 0..255), puis l'autre (256..511) — puis
+# couche 1 512->32 ((somme/64) tronqué vers zéro, écrêté, entrées nulles
+# sautées), couche 2 32->32 (idem), sortie (biais + somme)/16 tronqué vers
+# zéro. (Une première version fusionnait le transform dans la couche 1 :
+# mesuré 32 fois plus de transforms, abandonné.)
 
 pub def evaluer(r: Reseau, acc: Array[Int], camp: Int) -> Int:
+    let mut entree = array_new[Int]()
+    let mut i = 0
+    while i < 256:
+        entree = array_push[Int](entree, borne(enveloppe16(acc[camp * 256 + i]), 0, 127))
+        i = i + 1
+    let mut i2 = 0
+    while i2 < 256:
+        entree = array_push[Int](entree, borne(enveloppe16(acc[(1 - camp) * 256 + i2]), 0, 127))
+        i2 = i2 + 1
     let mut h1 = array_new[Int]()
     let mut o = 0
     while o < 32:
         let mut t = r.c1_biais[o]
         let wo = o * 512
         let mut ii = 0
-        while ii < 256:
-            let v0 = borne(enveloppe16(acc[camp * 256 + ii]), 0, 127)
-            if v0 != 0:
-                t = t + v0 * r.c1_poids[wo + ii]
-            let v1 = borne(enveloppe16(acc[(1 - camp) * 256 + ii]), 0, 127)
-            if v1 != 0:
-                t = t + v1 * r.c1_poids[wo + 256 + ii]
+        while ii < 512:
+            if entree[ii] != 0:
+                t = t + entree[ii] * r.c1_poids[wo + ii]
             ii = ii + 1
         h1 = array_push[Int](h1, borne(div_tronc(t, 64), 0, 127))
         o = o + 1

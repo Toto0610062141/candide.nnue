@@ -1,0 +1,180 @@
+# recherche.tom — Recherche alpha-bêta (negamax fail-soft) avec quiescence.
+#
+# Fonctions pures : la position, l'accumulateur NNUE et les compteurs circulent
+# en paramètres et en valeurs de retour (struct Res). Aucun état global.
+#
+# Choix de conception documentés :
+#   - pas de table de transposition en 0.1 (TOM n'a pas de variables globales
+#     et les Array[T] copient à l'écriture : une grande table mutée en place
+#     coûterait une copie par écriture) ; l'ordonnancement repose sur deux
+#     passes (coups « bruyants » captures/promotions d'abord, puis calmes) et
+#     sur le meilleur coup de l'itération précédente à la racine ;
+#   - l'arrêt sur temps se propage par un drapeau `stop` dans Res, et les
+#     boucles sortent par condition (pas de `break`) : en TOM, `break` saute
+#     des libérations et les temporaires ne sont jamais libérés — dans une
+#     boucle qui alloue à chaque tour (faire, acc_apres), cela fuitrait ;
+#   - l'horloge est consultée à chaque nœud : le coût est négligeable devant
+#     une évaluation NNUE, et la précision d'arrêt est meilleure.
+
+import plateau
+import coups
+import nnue
+
+pub def VAL_MATE() -> Int:
+    return 100000
+
+pub def VAL_INF() -> Int:
+    return 1000000
+
+def QPROF_MAX() -> Int:
+    return 6
+
+pub struct Res:
+    coup: Int
+    score: Int
+    noeuds: Int
+    stop: Bool
+
+# --- Ordonnancement des coups ---
+
+def val_piece(t: Int) -> Int:
+    if t == plateau.T_PION():
+        return 100
+    if t == plateau.T_CAVALIER():
+        return 320
+    if t == plateau.T_FOU():
+        return 330
+    if t == plateau.T_TOUR():
+        return 500
+    if t == plateau.T_DAME():
+        return 900
+    return 0
+
+# Score d'ordonnancement : promotions puis captures (MVV-LVA simplifié).
+# > 0 pour un coup « bruyant », 0 pour un coup calme.
+pub def score_coup(p: plateau.Pos, code: Int) -> Int:
+    let mut s = 0
+    if plateau.m_promo(code) != 0:
+        s = 800
+    let v = plateau.m_vers(code)
+    let cible = p.cases[v]
+    if cible != 0:
+        s = s + 10 * val_piece(plateau.type_de(cible)) - val_piece(plateau.type_de(p.cases[plateau.m_depuis(code)]))
+    elif plateau.m_drapeau(code) == plateau.DR_EP():
+        s = s + 900
+    return s
+
+# --- Quiescence ---
+#
+# Évaluation statique (stand-pat) puis captures ; si le camp au trait est en
+# échec, tous les coups légaux sont examinés (pas de stand-pat). Profondeur
+# bornée par QPROF_MAX pour terminer même en cas d'échecs perpétuels.
+
+def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta: Int, ply: Int, qprof: Int, limite_ns: Int) -> Res:
+    if monotonic_ns() >= limite_ns:
+        return Res(0, 0, 1, true)
+    let stat = nnue.evaluer(r, acc, p.camp)
+    if qprof <= 0:
+        return Res(0, stat, 1, false)
+    let en_chec = plateau.est_en_chec(p, p.camp)
+    if not en_chec and stat >= beta:
+        return Res(0, stat, 1, false)
+    let liste = coups.coups_legaux(p)
+    let n = array_len[Int](liste)
+    if n == 0:
+        if en_chec:
+            return Res(0, -VAL_MATE() + ply, 1, false)
+        return Res(0, 0, 1, false)
+    let mut a = alpha
+    let mut meilleur = stat
+    let mut meilleur_coup = 0
+    if en_chec:
+        meilleur = -VAL_INF()
+    elif stat > a:
+        a = stat
+    let mut noeuds = 1
+    let mut abandon = false
+    let mut coupure = false
+    let mut i = 0
+    while i < n and not abandon and not coupure:
+        let c = liste[i]
+        if en_chec or score_coup(p, c) > 0:
+            let p2 = plateau.faire(p, c)
+            let acc2 = nnue.acc_apres(r, acc, p, p2, c)
+            let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns)
+            noeuds = noeuds + res.noeuds
+            if res.stop:
+                abandon = true
+            else:
+                let s2 = -res.score
+                if s2 > meilleur:
+                    meilleur = s2
+                    meilleur_coup = c
+                if s2 > a:
+                    a = s2
+                if a >= beta:
+                    coupure = true
+        i = i + 1
+    if abandon:
+        return Res(0, 0, noeuds, true)
+    return Res(meilleur_coup, meilleur, noeuds, false)
+
+# --- Recherche principale ---
+#
+# chercher_liste reçoit la liste des coups (la racine la réordonne avec son
+# meilleur coup précédent en tête) ; chercher la génère. Deux passes :
+# coups bruyants (score_coup > 0) d'abord, puis calmes ; le coup favori
+# (racine) n'est joué qu'en première passe.
+
+pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, favori: Int, liste: Array[Int]) -> Res:
+    if monotonic_ns() >= limite_ns:
+        return Res(0, 0, 1, true)
+    if p.demi >= 100:
+        return Res(0, 0, 1, false)
+    let n = array_len[Int](liste)
+    if n == 0:
+        if plateau.est_en_chec(p, p.camp):
+            return Res(0, -VAL_MATE() + ply, 1, false)
+        return Res(0, 0, 1, false)
+    let mut a = alpha
+    let mut meilleur = -VAL_INF()
+    let mut meilleur_coup = 0
+    let mut noeuds = 1
+    let mut abandon = false
+    let mut coupure = false
+    let mut passe = 0
+    while passe < 2 and not abandon and not coupure:
+        let mut i = 0
+        while i < n and not abandon and not coupure:
+            let c = liste[i]
+            let dabord = c == favori
+            let bruyant = score_coup(p, c) > 0
+            if (passe == 0 and (bruyant or dabord)) or (passe == 1 and not bruyant and not dabord):
+                let p2 = plateau.faire(p, c)
+                let acc2 = nnue.acc_apres(r, acc, p, p2, c)
+                let res = chercher(r, p2, acc2, prof - 1, -beta, -a, ply + 1, limite_ns)
+                noeuds = noeuds + res.noeuds
+                if res.stop:
+                    abandon = true
+                else:
+                    let s2 = -res.score
+                    if s2 > meilleur:
+                        meilleur = s2
+                        meilleur_coup = c
+                    if s2 > a:
+                        a = s2
+                    if a >= beta:
+                        coupure = true
+            i = i + 1
+        passe = passe + 1
+    if abandon:
+        return Res(0, 0, noeuds, true)
+    return Res(meilleur_coup, meilleur, noeuds, false)
+
+pub def chercher(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int) -> Res:
+    if prof <= 0:
+        return quiescence(r, p, acc, alpha, beta, ply, QPROF_MAX(), limite_ns)
+    # le tableau est lié à un let nommé : passé en temporaire d'argument il
+    # fuiterait (les temporaires ne sont jamais libérés en TOM)
+    let liste = coups.coups_legaux(p)
+    return chercher_liste(r, p, acc, prof, alpha, beta, ply, limite_ns, 0, liste)

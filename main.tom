@@ -11,6 +11,7 @@
 import plateau
 import coups
 import nnue
+import recherche
 
 def NOM_MOTEUR() -> String:
     return "Candide-NNUE 0.1"
@@ -84,6 +85,130 @@ def commande_verif(r: nnue.Reseau):
         ecrire("verif : OK — accumulateur incrémental identique au from scratch partout\n")
     else:
         ecrire(joindre(["verif : ECHEC — ecart max = ", to_string(pire), "\n"]))
+
+# --- Sortie UCI pendant la recherche ---
+
+def ligne_info(prof: Int, score: Int, noeuds: Int, ms: Int, coup: Int) -> String:
+    let mut nps = 0
+    if ms > 0:
+        nps = noeuds * 1000 / ms
+    let mut sc = joindre(["score cp ", to_string(score)])
+    if abs(score) >= recherche.VAL_MATE() - 1000:
+        let mut signe = ""
+        if score < 0:
+            signe = "-"
+        sc = joindre(["score mate ", signe, to_string((recherche.VAL_MATE() - abs(score) + 1) / 2)])
+    return joindre(["info depth ", to_string(prof), " ", sc, " nodes ", to_string(noeuds), " time ", to_string(ms), " nps ", to_string(nps), " pv ", coups.coup_vers_uci(coup), "\n"])
+
+# --- Bench (porte 6) : nœuds/seconde de recherche à profondeur fixe ---
+
+def bench_sur(r: nnue.Reseau, fen: String, nom: String, prof: Int):
+    match plateau.pos_fen(fen):
+        Err(_):
+            let _u = 0
+        Ok(p):
+            let a = nnue.acc_initial(r, p)
+            let debut = monotonic_ns()
+            let limite = debut + 600000000000
+            let res = recherche.chercher(r, p, a, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite)
+            let ms = (monotonic_ns() - debut) / 1000000
+            let mut nps = 0
+            if ms > 0:
+                nps = res.noeuds * 1000 / ms
+            ecrire(joindre(["bench ", nom, " prof ", to_string(prof), " : ", to_string(res.noeuds), " noeuds en ", to_string(ms), " ms = ", to_string(nps), " n/s (coup ", coups.coup_vers_uci(res.coup), ")\n"]))
+
+def commande_bench(r: nnue.Reseau, prof: Int):
+    bench_sur(r, plateau.fen_depart(), "startpos", prof)
+    bench_sur(r, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "kiwipete", prof)
+
+# --- Commande go : deepening itératif avec gestion du temps ---
+#
+# La boucle de deepening vit ici (les E/S sont confinées à ce fichier) ;
+# recherche.chercher_liste reste pure. Le meilleur coup de l'itération
+# précédente est placé en tête de liste (favori).
+
+def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[String]):
+    let debut = monotonic_ns()
+    let mut limite = debut + 60000000000
+    let mut prof_max = 64
+    let mut movetime = -1
+    let mut wtime = -1
+    let mut btime = -1
+    let mut winc = 0
+    let mut binc = 0
+    let mut i = 1
+    while i < array_len[String](mots):
+        let m = mots[i]
+        if m == "movetime" and i + 1 < array_len[String](mots):
+            movetime = unwrap_or_result[Int, ParseError](parse_int(mots[i + 1]), -1)
+            i = i + 1
+        elif m == "depth" and i + 1 < array_len[String](mots):
+            prof_max = unwrap_or_result[Int, ParseError](parse_int(mots[i + 1]), 64)
+            i = i + 1
+        elif m == "wtime" and i + 1 < array_len[String](mots):
+            wtime = unwrap_or_result[Int, ParseError](parse_int(mots[i + 1]), -1)
+            i = i + 1
+        elif m == "btime" and i + 1 < array_len[String](mots):
+            btime = unwrap_or_result[Int, ParseError](parse_int(mots[i + 1]), -1)
+            i = i + 1
+        elif m == "winc" and i + 1 < array_len[String](mots):
+            winc = unwrap_or_result[Int, ParseError](parse_int(mots[i + 1]), 0)
+            i = i + 1
+        elif m == "binc" and i + 1 < array_len[String](mots):
+            binc = unwrap_or_result[Int, ParseError](parse_int(mots[i + 1]), 0)
+            i = i + 1
+        i = i + 1
+    if movetime > 0:
+        let marge = movetime / 10 + 2
+        limite = debut + (movetime - marge) * 1000000
+    elif wtime >= 0 or btime >= 0:
+        let mut reste = wtime
+        let mut inc = winc
+        if pos.camp == 1:
+            reste = btime
+            inc = binc
+        if reste < 0:
+            reste = 1000
+        let mut budg = reste / 20 + inc / 2
+        if budg < 1:
+            budg = 1
+        if budg > reste / 2:
+            budg = reste / 2
+        let mut ms = budg * 1000000 - 1000000
+        if ms < 1000000:
+            ms = 1000000
+        limite = debut + ms
+    let mut meilleur = recherche.Res(0, 0, 0, false)
+    let mut noeuds_total = 0
+    let mut prof = 1
+    let mut continue2 = true
+    while prof <= prof_max and continue2:
+        let mut liste = coups.coups_legaux(pos)
+        if meilleur.coup != 0:
+            let n = array_len[Int](liste)
+            let mut j = 0
+            while j < n:
+                if liste[j] == meilleur.coup and j > 0:
+                    let tmp = liste[0]
+                    liste[0] = liste[j]
+                    liste[j] = tmp
+                j = j + 1
+        let res = recherche.chercher_liste(r, pos, acc, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite, meilleur.coup, liste)
+        noeuds_total = noeuds_total + res.noeuds
+        if res.stop:
+            continue2 = false
+        else:
+            meilleur = res
+            let ms = (monotonic_ns() - debut) / 1000000
+            ecrire(ligne_info(prof, res.score, noeuds_total, ms, res.coup))
+            if abs(res.score) >= recherche.VAL_MATE() - 1000:
+                continue2 = false
+        prof = prof + 1
+    if meilleur.coup == 0:
+        let liste = coups.coups_legaux(pos)
+        if array_len[Int](liste) > 0:
+            meilleur = recherche.Res(liste[0], 0, 0, false)
+    ecrire(joindre(["bestmove ", coups.coup_vers_uci(meilleur.coup), "\n"]))
 
 # --- Boucle principale ---
 
@@ -180,6 +305,30 @@ def boucle(r: nnue.Reseau) -> Int:
                                                     ecrire("ERR\n")
                     elif cmd == "verif":
                         commande_verif(r)
+                    elif cmd == "beval":
+                        # débit d'évaluation isolé : N évaluations de la position
+                        # courante (accumulateur fixe), hors génération de coups
+                        let mut n = 1000
+                        if array_len[String](mots) > 1:
+                            n = unwrap_or_result[Int, ParseError](parse_int(mots[1]), 1000)
+                        let debut = monotonic_ns()
+                        let mut total = 0
+                        let mut k = 0
+                        while k < n:
+                            total = total + nnue.evaluer(r, acc, pos.camp)
+                            k = k + 1
+                        let ms = (monotonic_ns() - debut) / 1000000
+                        let mut evs = 0
+                        if ms > 0:
+                            evs = n * 1000 / ms
+                        ecrire(joindre(["beval ", to_string(n), " evals en ", to_string(ms), " ms = ", to_string(evs), " evals/s (somme ", to_string(total), ")\n"]))
+                    elif cmd == "go":
+                        commande_go(r, pos, acc, mots)
+                    elif cmd == "bench":
+                        let mut prof = 4
+                        if array_len[String](mots) > 1:
+                            prof = unwrap_or_result[Int, ParseError](parse_int(mots[1]), 4)
+                        commande_bench(r, prof)
                     elif cmd == "quit":
                         continuer = false
     return 0
