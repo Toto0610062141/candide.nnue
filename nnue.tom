@@ -1,0 +1,331 @@
+# nnue.tom — Évaluation NNUE HalfKP 256x2-32-32 avec accumulateur incrémental.
+#
+# Réseau : nn-04cf2b4ed1da.nnue (format ère Stockfish 12 lu par nnue-probe,
+# 21 022 697 octets). Les helpers numériques (i16a, i32a, i8a, u32a, borne,
+# div_tronc, enveloppe16, orient) et la formule d'indice HalfKP sont repris à
+# l'identique du module de référence nnue_eval.tom (chantier nnue-halfkp-tom,
+# parité prouvée 6/6 contre l'étalon C) : toute modification ici doit être
+# suivie d'une re-vérification des 6 scores étalons (commande `evals`).
+#
+# Différences avec le module de référence, toutes au service de la vitesse :
+#   1. les poids sont pré-décodés en tableaux d'Int au chargement (le rapport
+#      du chantier NNUE, §8.2, mesure ce gain comme le premier levier) ;
+#   2. l'accumulateur (2 perspectives x 256 Int) est porté de position en
+#      position et mis à jour coup par coup (acc_apres) au lieu d'être
+#      recalculé from scratch à chaque évaluation ;
+#   3. le transform (enveloppe16 + ReLU écrêté) est fusionné dans la couche 1
+#      pour éviter d'allouer le tableau d'entrée de 512 Int à chaque évaluation.
+#
+# L'accumulateur est accumulé en Int NON enveloppée, et enveloppe16 n'est
+# appliquée qu'à la lecture (dans evaluer) : c'est exactement la sémantique du
+# module de référence (somme en Int puis enveloppement unique), donc la parité
+# est préservée. Les deltas incrémentaux sont des additions/soustractions
+# exactes en Int, inversibles sans erreur.
+#
+# Mutation justifiée (brief) : acc_apres copie l'accumulateur puis applique
+# ses deltas en place dans la copie — c'est le « accumulateur NNUE », endroit
+# légitime de mutation locale encapsulée dans ce module.
+
+import plateau
+import std.io
+import std.collections
+
+# --- Décodage des scalaires (little-endian, signés) — repris à l'identique ---
+
+pub def i16a(d: Array[UInt], off: Int) -> Int:
+    let v = uint_to_int(d[off]) + 256 * uint_to_int(d[off + 1])
+    if v >= 32768:
+        return v - 65536
+    return v
+
+pub def i32a(d: Array[UInt], off: Int) -> Int:
+    let v = uint_to_int(d[off]) + 256 * uint_to_int(d[off + 1]) + 65536 * uint_to_int(d[off + 2]) + 16777216 * uint_to_int(d[off + 3])
+    if v >= 2147483648:
+        return v - 4294967296
+    return v
+
+pub def i8a(d: Array[UInt], off: Int) -> Int:
+    let v = uint_to_int(d[off])
+    if v >= 128:
+        return v - 256
+    return v
+
+pub def u32a(d: Array[UInt], off: Int) -> Int:
+    return uint_to_int(d[off]) + 256 * uint_to_int(d[off + 1]) + 65536 * uint_to_int(d[off + 2]) + 16777216 * uint_to_int(d[off + 3])
+
+# --- Petites utilités — reprises à l'identique ---
+
+pub def borne(x: Int, lo: Int, hi: Int) -> Int:
+    if x < lo:
+        return lo
+    if x > hi:
+        return hi
+    return x
+
+pub def div_tronc(a: Int, b: Int) -> Int:
+    if a >= 0:
+        return a / b
+    return -((-a) / b)
+
+pub def enveloppe16(x: Int) -> Int:
+    let y = x - (x / 65536) * 65536
+    if y >= 32768:
+        return y - 65536
+    if y < -32768:
+        return y + 65536
+    return y
+
+pub def orient(c: Int, s: Int) -> Int:
+    if c == 0:
+        return s
+    return 63 - s
+
+# --- Indice HalfKP ---
+#
+# PieceToIndex[c][pc] du module de référence, réécrit en arithmétique pure
+# (les deux lignes littérales vaudront partout la même chose, vérifié par la
+# parité) : pièce amie = 1 + 128*(6-type), pièce ennemie = 65 + 128*(6-type) ;
+# les rois valent 0 (ils ne sont pas des features, seule leur case indexe).
+
+pub def piece_index(c: Int, pc: Int) -> Int:
+    let t = plateau.type_de(pc)
+    if t == plateau.T_ROI():
+        return 0
+    let mut base = 65
+    if plateau.couleur_de(pc) == c:
+        base = 1
+    return base + 128 * (6 - t)
+
+pub def feature(persp: Int, pc: Int, sq: Int, roi_sq: Int) -> Int:
+    return orient(persp, sq) + piece_index(persp, pc) + 641 * orient(persp, roi_sq)
+
+# --- Réseau pré-décodé ---
+
+pub struct Reseau:
+    ft_biais: Array[Int]
+    ft_poids: Array[Int]
+    c1_biais: Array[Int]
+    c1_poids: Array[Int]
+    c2_biais: Array[Int]
+    c2_poids: Array[Int]
+    s_biais: Int
+    s_poids: Array[Int]
+
+pub def chemin_reseau() -> String:
+    return "nn-04cf2b4ed1da.nnue"
+
+pub def charger_reseau(chemin: String) -> Result[Reseau, String]:
+    match io.read_bytes(chemin):
+        Err(_):
+            return Err("lecture du réseau impossible")
+        Ok(d):
+            if array_len[UInt](d) != 21022697:
+                return Err("taille du réseau incorrecte")
+            if u32a(d, 0) != 2062757654 or u32a(d, 4) != 1046128366 or u32a(d, 8) != 177 or u32a(d, 189) != 1567217592 or u32a(d, 21004993) != 1664315734:
+                return Err("en-tête du réseau non conforme")
+            # Pré-décodage (poids FT : 41024 x 256 int16 à l'offset 705).
+            let mut ft_biais = array_new[Int]()
+            let mut j = 0
+            while j < 256:
+                ft_biais = array_push[Int](ft_biais, i16a(d, 193 + 2 * j))
+                j = j + 1
+            let mut ft_poids = array_new[Int]()
+            let mut i = 0
+            while i < 10502144:
+                ft_poids = array_push[Int](ft_poids, i16a(d, 705 + 2 * i))
+                i = i + 1
+            let mut c1_biais = array_new[Int]()
+            let mut o = 0
+            while o < 32:
+                c1_biais = array_push[Int](c1_biais, i32a(d, 21004997 + 4 * o))
+                o = o + 1
+            let mut c1_poids = array_new[Int]()
+            let mut i1 = 0
+            while i1 < 16384:
+                c1_poids = array_push[Int](c1_poids, i8a(d, 21005125 + i1))
+                i1 = i1 + 1
+            let mut c2_biais = array_new[Int]()
+            let mut o2 = 0
+            while o2 < 32:
+                c2_biais = array_push[Int](c2_biais, i32a(d, 21021509 + 4 * o2))
+                o2 = o2 + 1
+            let mut c2_poids = array_new[Int]()
+            let mut i2 = 0
+            while i2 < 1024:
+                c2_poids = array_push[Int](c2_poids, i8a(d, 21021637 + i2))
+                i2 = i2 + 1
+            let s_biais = i32a(d, 21022661)
+            let mut s_poids = array_new[Int]()
+            let mut j3 = 0
+            while j3 < 32:
+                s_poids = array_push[Int](s_poids, i8a(d, 21022665 + j3))
+                j3 = j3 + 1
+            return Ok(Reseau(ft_biais, ft_poids, c1_biais, c1_poids, c2_biais, c2_poids, s_biais, s_poids))
+
+# --- Accumulateur initial (from scratch) ---
+#
+# Ordre fixe : perspective Blancs dans acc[0..255], perspective Noirs dans
+# acc[256..511]. evaluer lit la perspective du camp au trait en premier.
+
+pub def acc_initial(r: Reseau, p: plateau.Pos) -> Array[Int]:
+    let mut acc = array_new[Int]()
+    let mut persp = 0
+    while persp < 2:
+        let mut j = 0
+        while j < 256:
+            acc = array_push[Int](acc, r.ft_biais[j])
+            j = j + 1
+        let mut roi_sq = p.roi_b
+        if persp == 1:
+            roi_sq = p.roi_n
+        let mut sq = 0
+        while sq < 64:
+            let pc = p.cases[sq]
+            if pc != 0 and plateau.type_de(pc) != plateau.T_ROI():
+                let base = feature(persp, pc, sq, roi_sq) * 256
+                let mut jj = 0
+                while jj < 256:
+                    acc[persp * 256 + jj] = acc[persp * 256 + jj] + r.ft_poids[base + jj]
+                    jj = jj + 1
+            sq = sq + 1
+        persp = persp + 1
+    return acc
+
+# --- Accumulateur incrémental ---
+#
+# acc_apres(r, acc, avant, apres, code) : accumulateur de la position `apres`
+# obtenu depuis celui de `avant` par deltas de colonnes FT. Règles HalfKP :
+#   - les rois ne sont PAS des features : un déplacement de roi ne change rien
+#     dans la perspective adverse ;
+#   - si le roi DE la perspective bouge, tous les indices de cette perspective
+#     changent (base 641*roi) : recalcul complet de ces 256 valeurs depuis
+#     la position d'arrivée ;
+#   - sinon, deltas : pièce déplacée (retirée de la case de départ, ajoutée sur
+#     la case d'arrivée, promue le cas échéant), pièce capturée (retirée ;
+#     case différente pour la prise en passant), tour déplacée par un roque.
+
+pub def acc_apres(r: Reseau, acc: Array[Int], avant: plateau.Pos, apres: plateau.Pos, code: Int) -> Array[Int]:
+    let d = plateau.m_depuis(code)
+    let v = plateau.m_vers(code)
+    let promo = plateau.m_promo(code)
+    let dra = plateau.m_drapeau(code)
+    let pc = avant.cases[d]
+    let coul = plateau.couleur_de(pc)
+    let t = plateau.type_de(pc)
+    let mut acc2 = collections.slice_array[Int](acc, 0, 512)
+    let mut persp = 0
+    while persp < 2:
+        let mut roi_avant = avant.roi_b
+        if persp == 1:
+            roi_avant = avant.roi_n
+        if t == plateau.T_ROI() and coul == persp:
+            # le roi de cette perspective bouge : recalcul complet
+            let mut roi_apres = apres.roi_b
+            if persp == 1:
+                roi_apres = apres.roi_n
+            let mut j = 0
+            while j < 256:
+                acc2[persp * 256 + j] = r.ft_biais[j]
+                j = j + 1
+            let mut sq = 0
+            while sq < 64:
+                let q = apres.cases[sq]
+                if q != 0 and plateau.type_de(q) != plateau.T_ROI():
+                    let base = feature(persp, q, sq, roi_apres) * 256
+                    let mut jj = 0
+                    while jj < 256:
+                        acc2[persp * 256 + jj] = acc2[persp * 256 + jj] + r.ft_poids[base + jj]
+                        jj = jj + 1
+                sq = sq + 1
+        else:
+            # deltas de features (jamais de roi)
+            let mut retirer = array_new[Int]()
+            let mut ajouter = array_new[Int]()
+            if t != plateau.T_ROI():
+                let mut pc_arrivee = pc
+                if promo != 0:
+                    pc_arrivee = promo
+                retirer = array_push[Int](retirer, feature(persp, pc, d, roi_avant))
+                ajouter = array_push[Int](ajouter, feature(persp, pc_arrivee, v, roi_avant))
+            if dra == plateau.DR_EP():
+                let mut capt_sq = v - 8
+                if coul == 1:
+                    capt_sq = v + 8
+                let pc_capt = plateau.code_piece(plateau.T_PION(), 1 - coul)
+                retirer = array_push[Int](retirer, feature(persp, pc_capt, capt_sq, roi_avant))
+            else:
+                let capt = avant.cases[v]
+                if capt != 0:
+                    retirer = array_push[Int](retirer, feature(persp, capt, v, roi_avant))
+            if dra == plateau.DR_PETIT_ROQUE() or dra == plateau.DR_GRAND_ROQUE():
+                let tour = plateau.code_piece(plateau.T_TOUR(), coul)
+                let mut r_from = v + 1
+                let mut r_to = v - 1
+                if dra == plateau.DR_GRAND_ROQUE():
+                    r_from = v - 2
+                    r_to = v + 1
+                retirer = array_push[Int](retirer, feature(persp, tour, r_from, roi_avant))
+                ajouter = array_push[Int](ajouter, feature(persp, tour, r_to, roi_avant))
+            let mut k = 0
+            while k < array_len[Int](retirer):
+                let base = retirer[k] * 256
+                let mut j = 0
+                while j < 256:
+                    acc2[persp * 256 + j] = acc2[persp * 256 + j] - r.ft_poids[base + j]
+                    j = j + 1
+                k = k + 1
+            let mut k2 = 0
+            while k2 < array_len[Int](ajouter):
+                let base2 = ajouter[k2] * 256
+                let mut j2 = 0
+                while j2 < 256:
+                    acc2[persp * 256 + j2] = acc2[persp * 256 + j2] + r.ft_poids[base2 + j2]
+                    j2 = j2 + 1
+                k2 = k2 + 1
+        persp = persp + 1
+    return acc2
+
+# --- Passe avant ---
+#
+# Reprise à l'identique du module de référence : transform (enveloppe16 puis
+# ReLU écrêté [0,127]) de la perspective du camp au trait d'abord, couche 1
+# 512->32 ((somme/64) tronqué vers zéro, écrêté), couche 2 32->32 (idem),
+# sortie (biais + somme)/16 tronqué vers zéro. Le transform est fusionné dans
+# la couche 1 : v0 porte sur acc[camp], v1 sur acc[1-camp], aux mêmes positions
+# de poids que le tableau d'entrée du module de référence.
+
+pub def evaluer(r: Reseau, acc: Array[Int], camp: Int) -> Int:
+    let mut h1 = array_new[Int]()
+    let mut o = 0
+    while o < 32:
+        let mut t = r.c1_biais[o]
+        let wo = o * 512
+        let mut ii = 0
+        while ii < 256:
+            let v0 = borne(enveloppe16(acc[camp * 256 + ii]), 0, 127)
+            if v0 != 0:
+                t = t + v0 * r.c1_poids[wo + ii]
+            let v1 = borne(enveloppe16(acc[(1 - camp) * 256 + ii]), 0, 127)
+            if v1 != 0:
+                t = t + v1 * r.c1_poids[wo + 256 + ii]
+            ii = ii + 1
+        h1 = array_push[Int](h1, borne(div_tronc(t, 64), 0, 127))
+        o = o + 1
+    let mut h2 = array_new[Int]()
+    let mut o2 = 0
+    while o2 < 32:
+        let mut t2 = r.c2_biais[o2]
+        let wo2 = o2 * 32
+        let mut ii2 = 0
+        while ii2 < 32:
+            if h1[ii2] != 0:
+                t2 = t2 + h1[ii2] * r.c2_poids[wo2 + ii2]
+            ii2 = ii2 + 1
+        h2 = array_push[Int](h2, borne(div_tronc(t2, 64), 0, 127))
+        o2 = o2 + 1
+    let mut s = r.s_biais
+    let mut j = 0
+    while j < 32:
+        s = s + r.s_poids[j] * h2[j]
+        j = j + 1
+    return div_tronc(s, 16)

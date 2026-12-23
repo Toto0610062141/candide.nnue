@@ -181,7 +181,7 @@ def piece_depuis_fen(code: Int) -> Int:
         return 12
     return 0
 
-def fen_depart() -> String:
+pub def fen_depart() -> String:
     return "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 pub def pos_fen(fen: String) -> Result[Pos, String]:

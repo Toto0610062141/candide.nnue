@@ -1,14 +1,95 @@
-# main.tom — Point d'entrée de Candide-NNUE (squelette : perft d'abord).
+# main.tom — Boucle UCI de Candide-NNUE 0.1.
+#
+# Les effets de bord (entrées/sorties, horloge) sont confinés à ce fichier :
+# tout le reste du moteur est pur. L'état de la partie (pos, acc) est mutable
+# ici, dans la boucle principale — c'est l'« historique de recherche » et
+# l'accumulateur NNUE, endroits de mutation légitimes selon le brief.
+#
+# Commandes : uci, isready, ucinewgame, position, go, quit (UCI) ;
+# perft, divide, eval, evals, verif, bench (diagnostic et portes chiffrées).
 
 import plateau
 import coups
+import nnue
+
+def NOM_MOTEUR() -> String:
+    return "Candide-NNUE 0.1"
 
 def ecrire(s: String):
     let _r = stdout_write(s)
 
-def main() -> Int:
+# Concatène des morceaux de chaîne (évite les concat imbriqués illisibles).
+def joindre(morceaux: Array[String]) -> String:
+    let mut s = ""
+    let mut i = 0
+    while i < array_len[String](morceaux):
+        s = concat(s, morceaux[i])
+        i = i + 1
+    return s
+
+# --- Vérification de l'accumulateur incrémental ---
+#
+# Joue des coups aléatoires légaux depuis une position de départ et compare,
+# à chaque demi-coup, l'accumulateur incrémental (acc_apres) à l'accumulateur
+# recalculé from scratch (acc_initial), ainsi que les scores d'évaluation.
+# Rend l'écart maximal observé (0 = parfait ; >= 1000000 = écart de score).
+
+def verif_depuis(r: nnue.Reseau, fen: String, plies: Int) -> Int:
+    match plateau.pos_fen(fen):
+        Err(_):
+            return -1
+        Ok(p0):
+            let mut p = p0
+            let mut a = nnue.acc_initial(r, p)
+            let mut ecart = 0
+            let mut ply = 0
+            let mut fini = false
+            while ply < plies and not fini:
+                let liste = coups.coups_legaux(p)
+                let n = array_len[Int](liste)
+                if n == 0:
+                    fini = true
+                else:
+                    let c = liste[random_int(0, n - 1)]
+                    let p2 = plateau.faire(p, c)
+                    let a2 = nnue.acc_apres(r, a, p, p2, c)
+                    let aref = nnue.acc_initial(r, p2)
+                    let mut j = 0
+                    while j < 512:
+                        let dd = abs(a2[j] - aref[j])
+                        if dd > ecart:
+                            ecart = dd
+                        j = j + 1
+                    let s1 = nnue.evaluer(r, a2, p2.camp)
+                    let s2 = nnue.evaluer(r, aref, p2.camp)
+                    if s1 != s2:
+                        ecrire(joindre(["ECART score pli ", to_string(ply), " : ", to_string(s1), " != ", to_string(s2), "\n"]))
+                        ecart = 1000000 + abs(s1 - s2)
+                    p = p2
+                    a = a2
+                    ply = ply + 1
+            return ecart
+
+def commande_verif(r: nnue.Reseau):
+    let fens = [plateau.fen_depart(), "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", "8/P6k/8/8/8/8/K7/8 w - - 0 1"]
+    let mut pire = 0
+    let mut i = 0
+    while i < array_len[String](fens):
+        let e = verif_depuis(r, fens[i], 120)
+        ecrire(joindre(["verif ", to_string(i), " : ecart max = ", to_string(e), "\n"]))
+        if e > pire:
+            pire = e
+        i = i + 1
+    if pire == 0:
+        ecrire("verif : OK — accumulateur incrémental identique au from scratch partout\n")
+    else:
+        ecrire(joindre(["verif : ECHEC — ecart max = ", to_string(pire), "\n"]))
+
+# --- Boucle principale ---
+
+def boucle(r: nnue.Reseau) -> Int:
     let mut pos = plateau.pos_depart()
-    ecrire("Candide-NNUE — squelette perft\n")
+    let mut acc = nnue.acc_initial(r, pos)
     let mut continuer = true
     while continuer:
         match stdin_read_line():
@@ -18,9 +99,20 @@ def main() -> Int:
                 let mots = plateau.decouper(ligne)
                 if array_len[String](mots) > 0:
                     let cmd = mots[0]
-                    if cmd == "position":
+                    if cmd == "uci":
+                        ecrire(joindre(["id name ", NOM_MOTEUR(), "\n"]))
+                        ecrire("id author neonissart\n")
+                        ecrire("uciok\n")
+                    elif cmd == "isready":
+                        ecrire("readyok\n")
+                    elif cmd == "ucinewgame":
+                        pos = plateau.pos_depart()
+                        acc = nnue.acc_initial(r, pos)
+                    elif cmd == "position":
+                        let mut idx = 2
                         if array_len[String](mots) > 1 and mots[1] == "startpos":
                             pos = plateau.pos_depart()
+                            acc = nnue.acc_initial(r, pos)
                         elif array_len[String](mots) > 7 and mots[1] == "fen":
                             let mut fen = mots[2]
                             let mut k = 3
@@ -30,15 +122,26 @@ def main() -> Int:
                             match plateau.pos_fen(fen):
                                 Ok(p):
                                     pos = p
+                                    acc = nnue.acc_initial(r, pos)
                                 Err(_):
                                     let _u = 0
+                            idx = 8
+                        if idx < array_len[String](mots) and mots[idx] == "moves":
+                            idx = idx + 1
+                            while idx < array_len[String](mots):
+                                let c = coups.analyser_coup(pos, mots[idx])
+                                if c >= 0:
+                                    let p2 = plateau.faire(pos, c)
+                                    acc = nnue.acc_apres(r, acc, pos, p2, c)
+                                    pos = p2
+                                idx = idx + 1
                     elif cmd == "perft":
                         if array_len[String](mots) > 1:
                             let prof = unwrap_or_result[Int, ParseError](parse_int(mots[1]), 0)
                             let debut = monotonic_ns()
                             let n = coups.perft(pos, prof)
                             let ms = (monotonic_ns() - debut) / 1000000
-                            ecrire(concat("perft ", concat(to_string(prof), concat(" = ", concat(to_string(n), concat(" (", concat(to_string(ms), " ms)\n")))))))
+                            ecrire(joindre(["perft ", to_string(prof), " = ", to_string(n), " (", to_string(ms), " ms)\n"]))
                     elif cmd == "divide":
                         if array_len[String](mots) > 1:
                             let prof = unwrap_or_result[Int, ParseError](parse_int(mots[1]), 1)
@@ -48,8 +151,43 @@ def main() -> Int:
                                 let c = liste[i]
                                 let p2 = plateau.faire(pos, c)
                                 let n = coups.perft(p2, prof - 1)
-                                ecrire(concat(coups.coup_vers_uci(c), concat(": ", concat(to_string(n), "\n"))))
+                                ecrire(joindre([coups.coup_vers_uci(c), ": ", to_string(n), "\n"]))
                                 i = i + 1
+                    elif cmd == "eval":
+                        let sc = nnue.evaluer(r, acc, pos.camp)
+                        ecrire(joindre(["eval cp ", to_string(sc), "\n"]))
+                    elif cmd == "evals":
+                        # Protocole du module de référence : une position FEN par
+                        # ligne sur stdin, un score par ligne en sortie, jusqu'à
+                        # « quit » ou EOF. Sert à la porte 1 (positions.txt).
+                        let mut boucle2 = true
+                        while boucle2:
+                            match stdin_read_line():
+                                Err(_):
+                                    boucle2 = false
+                                Ok(l2):
+                                    let m2 = plateau.decouper(l2)
+                                    if array_len[String](m2) > 0:
+                                        if m2[0] == "quit":
+                                            boucle2 = false
+                                        else:
+                                            match plateau.pos_fen(l2):
+                                                Ok(pp):
+                                                    let aa = nnue.acc_initial(r, pp)
+                                                    let sc = nnue.evaluer(r, aa, pp.camp)
+                                                    ecrire(joindre([to_string(sc), "\n"]))
+                                                Err(_):
+                                                    ecrire("ERR\n")
+                    elif cmd == "verif":
+                        commande_verif(r)
                     elif cmd == "quit":
                         continuer = false
     return 0
+
+def main() -> Int:
+    match nnue.charger_reseau(nnue.chemin_reseau()):
+        Err(msg):
+            ecrire(joindre(["erreur: ", msg, "\n"]))
+            return 1
+        Ok(r):
+            return boucle(r)
