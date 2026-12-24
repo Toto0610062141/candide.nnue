@@ -143,12 +143,157 @@ pub def score_coup(p: plateau.Pos, code: Int) -> Int:
         s = s + 900
     return s
 
+# --- SEE (0.4-G3) : échange statique simplifié (sans rayons X) ---
+# Valeur d'échange d'un type de pièce (le roi est « inestimable » : utilisé
+# en dernier dans la séquence d'échanges).
+def see_val(t: Int) -> Int:
+    if t == plateau.T_PION():
+        return 100
+    if t == plateau.T_CAVALIER():
+        return 320
+    if t == plateau.T_FOU():
+        return 330
+    if t == plateau.T_TOUR():
+        return 500
+    if t == plateau.T_DAME():
+        return 900
+    return 10000
+
+# La pièce en s attaque-t-elle la case v ? Géométrie + rayon dégagé.
+def see_attaque(p: plateau.Pos, s: Int, v: Int) -> Bool:
+    let pc = p.cases[s]
+    if pc == 0:
+        return false
+    let t = plateau.type_de(pc)
+    let coul = plateau.couleur_de(pc)
+    let df = plateau.fichier_de(v) - plateau.fichier_de(s)
+    let dr = plateau.rangee_de(v) - plateau.rangee_de(s)
+    if df == 0 and dr == 0:
+        return false
+    if t == plateau.T_PION():
+        if coul == 0:
+            return dr == 1 and (df == 1 or df == -1)
+        return dr == -1 and (df == 1 or df == -1)
+    let adf = abs(df)
+    let adr = abs(dr)
+    if t == plateau.T_CAVALIER():
+        return (adf == 1 and adr == 2) or (adf == 2 and adr == 1)
+    if t == plateau.T_ROI():
+        return adf <= 1 and adr <= 1
+    let mut aligne = false
+    if t == plateau.T_TOUR():
+        aligne = df == 0 or dr == 0
+    elif t == plateau.T_FOU():
+        aligne = adf == adr
+    else:
+        aligne = df == 0 or dr == 0 or adf == adr
+    if not aligne:
+        return false
+    let mut sf = 0
+    if df > 0:
+        sf = 1
+    elif df < 0:
+        sf = -1
+    let mut sr = 0
+    if dr > 0:
+        sr = 1
+    elif dr < 0:
+        sr = -1
+    let mut nf = plateau.fichier_de(s) + sf
+    let mut nr = plateau.rangee_de(s) + sr
+    while nf != plateau.fichier_de(v) or nr != plateau.rangee_de(v):
+        if p.cases[plateau.case_de(nf, nr)] != 0:
+            return false
+        nf = nf + sf
+        nr = nr + sr
+    return true
+
+def see_membre(liste: Array[Int], x: Int) -> Bool:
+    let mut i = 0
+    while i < array_len[Int](liste):
+        if liste[i] == x:
+            return true
+        i = i + 1
+    return false
+
+# Case du moins valuable attaquant de v par le camp par, hors cases déjà
+# utilisées ; -1 si aucun. Balayage t de 6 (pion) vers 1 (roi) = valeur
+# croissante.
+def see_attaquant(p: plateau.Pos, v: Int, par: Int, utilises: Array[Int]) -> Int:
+    let mut t = 6
+    while t >= 1:
+        let code = plateau.code_piece(t, par)
+        let mut s = 0
+        while s < 64:
+            if p.cases[s] == code and not see_membre(utilises, s):
+                if see_attaque(p, s, v):
+                    return s
+            s = s + 1
+        t = t - 1
+    return -1
+
+# Valeur SEE d'une capture c dans p (position AVANT le coup). Simplifications :
+# pas de rayons X, pas de promotion (l'appelant exclut m_promo != 0), en
+# passant valorisé comme une capture de pion. Calculée sur p SANS faire le
+# coup (le capturant en u est exclu des attaquants via utilises).
+pub def see_capture(p: plateau.Pos, c: Int) -> Int:
+    let v = plateau.m_vers(c)
+    let u = plateau.m_depuis(c)
+    let cible = p.cases[v]
+    let mut vict = 0
+    if cible != 0:
+        vict = see_val(plateau.type_de(cible))
+    elif plateau.m_drapeau(c) == plateau.DR_EP():
+        vict = 100
+    else:
+        return 0
+    let pc0 = p.cases[u]
+    let coul0 = plateau.couleur_de(pc0)
+    let mut gains = array_new[Int]()
+    gains = array_push[Int](gains, vict)
+    let mut utilises = array_new[Int]()
+    utilises = array_push[Int](utilises, u)
+    let mut val_courante = see_val(plateau.type_de(pc0))
+    let mut par = 1 - coul0
+    let mut d = 0
+    let mut boucle = true
+    while boucle:
+        d = d + 1
+        let g = val_courante - gains[d - 1]
+        gains = array_push[Int](gains, g)
+        let mut arret = -gains[d - 1]
+        if g > arret:
+            arret = g
+        if arret < 0:
+            boucle = false
+        else:
+            let s = see_attaquant(p, v, par, utilises)
+            if s < 0:
+                boucle = false
+            else:
+                utilises = array_push[Int](utilises, s)
+                val_courante = see_val(plateau.type_de(p.cases[s]))
+                par = 1 - par
+    # négociation arrière (algorithme swap) : on replie à partir de d-1 —
+    # le dernier gain spéculatif correspond à une capture qui n'a pas eu
+    # lieu (sortie sur « plus d'attaquant ») ou que l'on refuse (élagage).
+    let mut d2 = d - 1
+    while d2 > 0:
+        let mut m = -gains[d2 - 1]
+        if gains[d2] > m:
+            m = gains[d2]
+        gains[d2 - 1] = -m
+        d2 = d2 - 1
+    return gains[0]
+
 # --- Quiescence ---
 #
 # Évaluation statique (stand-pat) puis coups bruyants (liste captures-seules
 # hors échec, liste complète en échec). Profondeur bornée par QPROF_MAX.
 # Delta pruning (0.3) : hors échec, une capture hors promotion dont même le
 # gain maximal (valeur de la victime + marge) n'atteint pas alpha est sautée.
+# SEE (0.4-G3) : hors échec et hors promotion, une capture d'échange perdant
+# (SEE < 0, victime ne valant pas plus que l'agresseur) est sautée aussi.
 # Pas de TT ici : la TT est sondée/remplie par la recherche principale.
 def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta: Int, ply: Int, qprof: Int, limite_ns: Int, tt: Array[Int], killers: Array[Int]) -> Res:
     if monotonic_ns() >= limite_ns:
@@ -217,6 +362,17 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
                 gain = val_piece(plateau.T_PION())
             if gain > 0 and stat + gain + MARGE_DELTA() < a:
                 saute = true
+        # SEE (0.4-G3) : hors échec et hors promotion, une capture d'échange
+        # perdant (SEE < 0) est sautée. Filtre de coût : seulement si la
+        # victime ne vaut pas plus que l'agresseur (sinon l'échange est
+        # gagnant d'emblée et le calcul SEE serait du gaspillage).
+        if not saute and not en_chec and plateau.m_promo(c) == 0:
+            let vsee = plateau.m_vers(c)
+            let cens = p.cases[vsee]
+            let agg = p.cases[plateau.m_depuis(c)]
+            if cens != 0 and see_val(plateau.type_de(cens)) <= see_val(plateau.type_de(agg)):
+                if see_capture(p, c) < 0:
+                    saute = true
         if not saute:
             let p2 = plateau.faire(p, c)
             let acc2 = nnue.acc_apres(r, acc, p, p2, c)

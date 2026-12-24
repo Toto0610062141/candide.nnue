@@ -1,0 +1,34 @@
+import plateau
+import recherche
+
+def main() -> Int:
+    # test 1 : pion e4 prend pion d5 défendu par le pion c6 -> échange nul (0)
+    match plateau.pos_fen("7k/8/2p5/3p4/4P3/8/8/K7 w - - 0 1"):
+        Err(_):
+            let _e1 = stdout_write("fen1 ERR\n")
+        Ok(p1):
+            let s1 = recherche.see_capture(p1, 2268)
+            let _r1 = stdout_write(concat(concat("see1(attendu 0)=", to_string(s1)), "\n"))
+    # test 2 : dame e4 prend pion d5 défendu par c6 -> 100 - 900 = -800
+    match plateau.pos_fen("7k/8/2p5/3p4/4Q3/8/8/K7 w - - 0 1"):
+        Err(_):
+            let _e2 = stdout_write("fen2 ERR\n")
+        Ok(p2):
+            let s2 = recherche.see_capture(p2, 2268)
+            let _r2 = stdout_write(concat(concat("see2(attendu -800)=", to_string(s2)), "\n"))
+    # test 3 : pion e4 prend pion d5 NON défendu -> +100
+    match plateau.pos_fen("7k/8/8/3p4/4P3/8/8/K7 w - - 0 1"):
+        Err(_):
+            let _e3 = stdout_write("fen3 ERR\n")
+        Ok(p3):
+            let s3 = recherche.see_capture(p3, 2268)
+            let _r3 = stdout_write(concat(concat("see3(attendu 100)=", to_string(s3)), "\n"))
+    # test 4 : tour d1 prend pion d5 défendu par la tour d8 (colonne d ouverte)
+    # -> 100 - 500 = -400 (échange à 2 coups, rayon glissant)
+    match plateau.pos_fen("3r3k/8/8/3p4/8/8/8/3R3K w - - 0 1"):
+        Err(_):
+            let _e4 = stdout_write("fen4 ERR\n")
+        Ok(p4):
+            let s4 = recherche.see_capture(p4, 2243)
+            let _r4 = stdout_write(concat(concat("see4(attendu -400)=", to_string(s4)), "\n"))
+    return 0
