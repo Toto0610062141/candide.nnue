@@ -328,13 +328,15 @@ def sans_bits(x: UInt, m: UInt) -> UInt:
 # Coup nul (0.2) : passe le trait sans bouger les pièces, utilisé par
 # l'élagage null-move. L'accumulateur NNUE n'a pas à être mis à jour : le
 # placement est identique, seule change la perspective de lecture (le camp),
-# que evaluerlit déjà via p.camp. Le tableau cases est partagé (COW) : faire()
+# que evaluer lit déjà via p.camp. Le tableau cases est partagé (COW) : faire()
 # copiera avant toute écriture.
 pub def faire_nul(p: Pos) -> Pos:
     let mut numero2 = p.numero
     if p.camp == 1:
         numero2 = p.numero + 1
     return Pos(p.cases, 1 - p.camp, p.roque, -1, p.demi + 1, p.roi_b, p.roi_n, numero2)
+
+pub def faire(p: Pos, code: Int) -> Pos:
     let d = m_depuis(code)
     let v = m_vers(code)
     let promo = m_promo(code)

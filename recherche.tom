@@ -175,6 +175,20 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
         return Res(0, 0, noeuds, true, tt)
     return Res(meilleur_coup, meilleur, noeuds, false, tt)
 
+# Matériel non-pion du camp (hors roi) : garde-fou du null-move contre les
+# zugzwangs de finale.
+def materiel_non_pion(p: plateau.Pos, coul: Int) -> Int:
+    let mut n = 0
+    let mut sq = 0
+    while sq < 64:
+        let pc = p.cases[sq]
+        if pc != 0 and plateau.couleur_de(pc) == coul:
+            let t = plateau.type_de(pc)
+            if t != plateau.T_PION() and t != plateau.T_ROI():
+                n = n + 1
+        sq = sq + 1
+    return n
+
 # --- Recherche principale ---
 #
 # chercher_liste reçoit la liste des coups (la racine la réordonne avec son
@@ -224,10 +238,24 @@ pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: In
                     b = s
         if fav == 0:
             fav = tt[base + 2]
+    # --- élagage null-move (0.2) ---
+    # prof >= 3, hors racine, pas en échec, matériel non-pion présent
+    # (garde-fou zugzwang) : on laisse l'adversaire jouer deux coups de suite
+    # (profondeur réduite de R+1 = 3, fenêtre nulle pour la vérification) ;
+    # s'il ne réfute toujours pas la borne, on coupe. L'accumulateur est
+    # réutilisé tel quel (faire_nul).
+    let mut noeuds = 1
+    if prof >= 3 and ply > 0 and not plateau.est_en_chec(p, p.camp):
+        if materiel_non_pion(p, p.camp) > 0:
+            let pn = plateau.faire_nul(p)
+            let resn = chercher(r, pn, acc, prof - 3, -b, -b + 1, ply + 1, limite_ns, tt)
+            tt = resn.tt
+            noeuds = noeuds + resn.noeuds
+            if not resn.stop and -resn.score >= b:
+                return Res(0, -resn.score, noeuds, false, tt)
     # --- boucle des coups ---
     let mut meilleur = -VAL_INF()
     let mut meilleur_coup = 0
-    let mut noeuds = 1
     let mut abandon = false
     let mut coupure = false
     let mut passe = 0
