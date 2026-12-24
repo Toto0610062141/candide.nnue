@@ -403,8 +403,16 @@ pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: In
             calmes_vus = calmes_vus + 1
         let p2 = plateau.faire(p, c)
         let acc2 = nnue.acc_apres(r, acc, p, p2, c)
-        let mut res = chercher(r, p2, acc2, prof - 1 - reduction, -b, -a, ply + 1, limite_ns, tt, killers)
-        if reduction > 0 and not res.stop and -res.score > a:
+        # PVS (0.4-G1) : le premier coup du nœud est cherché à fenêtre
+        # pleine (-b, -a), les suivants à fenêtre nulle (-a-1, -a) ; tout
+        # coup qui dépasse alpha est re-cherché à fenêtre pleine (et à
+        # profondeur pleine s'il était réduit par la LMR). Le premier coup
+        # n'est jamais réduit (calmes_vus part de 0).
+        let mut lo = -b
+        if i2 > 0:
+            lo = -a - 1
+        let mut res = chercher(r, p2, acc2, prof - 1 - reduction, lo, -a, ply + 1, limite_ns, tt, killers)
+        if not res.stop and -res.score > a and (reduction > 0 or i2 > 0):
             res = chercher(r, p2, acc2, prof - 1, -b, -a, ply + 1, limite_ns, res.tt, res.killers)
         tt = res.tt
         killers = res.killers
