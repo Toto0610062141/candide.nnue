@@ -165,6 +165,25 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
     let n = array_len[Int](liste)
     if n == 0 and en_chec:
         return Res(0, -VAL_MATE() + ply, 1, false, tt, killers)
+    # Ordonnancement (0.3-F2) : hors échec, les captures sont triées par
+    # score_coup décroissant (MVV-LVA, insertion triée sur petit tableau
+    # local, ref == 1 → écritures en place) ; en échec, l'ordre de
+    # génération des évasions est conservé.
+    let mut ordre = array_new[Int]()
+    let mut k = 0
+    while k < n:
+        let ck = liste[k]
+        if en_chec:
+            ordre = array_push[Int](ordre, ck)
+        else:
+            let sc = score_coup(p, ck)
+            let mut jj = array_len[Int](ordre)
+            ordre = array_push[Int](ordre, ck)
+            while jj > 0 and score_coup(p, ordre[jj - 1]) < sc:
+                ordre[jj] = ordre[jj - 1]
+                jj = jj - 1
+            ordre[jj] = ck
+        k = k + 1
     # Hors échec sans capture : la boucle ci-dessous ne s'exécute pas et on
     # rend le stand-pat (meilleur = stat). Limite documentée : le pat n'est
     # pas détecté à cette profondeur (il l'est par la recherche principale,
@@ -181,7 +200,7 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
     let mut coupure = false
     let mut i = 0
     while i < n and not abandon and not coupure:
-        let c = liste[i]
+        let c = ordre[i]
         # Delta pruning (0.3) : hors échec, une capture (hors promotion) dont
         # même le gain maximal — valeur de la victime + marge — ne peut pas
         # atteindre alpha est sautée sans être recherchée. Jamais appliquée
