@@ -9,11 +9,9 @@
 # (y compris promotion par avance silencieuse). La quiescence l'utilise pour ne
 # pas générer les coups calmes. Il ne change jamais le résultat de perft,
 # toujours appelé avec captures = false.
-
 import plateau
 
 # --- Promotions ---
-
 def promos(coups: Array[Int], d: Int, v: Int, coul: Int) -> Array[Int]:
     let mut r = array_push[Int](coups, plateau.assembler(d, v, plateau.code_piece(plateau.T_DAME(), coul), 0))
     r = array_push[Int](r, plateau.assembler(d, v, plateau.code_piece(plateau.T_TOUR(), coul), 0))
@@ -22,7 +20,6 @@ def promos(coups: Array[Int], d: Int, v: Int, coul: Int) -> Array[Int]:
     return r
 
 # --- Pions ---
-
 def captures_pion(p: plateau.Pos, sq: Int, df: Int, coups: Array[Int]) -> Array[Int]:
     let coul = p.camp
     let f = plateau.fichier_de(sq) + df
@@ -72,7 +69,6 @@ def coups_pion(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Ar
     return res
 
 # --- Cavaliers et roi (sauts d'une case) ---
-
 def saut_simple(p: plateau.Pos, sq: Int, df: Int, dr: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
     let f = plateau.fichier_de(sq) + df
     let r = plateau.rangee_de(sq) + dr
@@ -100,7 +96,6 @@ def coups_cavalier(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -
     return res
 
 # --- Pièces glissantes ---
-
 def coups_glissant(p: plateau.Pos, sq: Int, df: Int, dr: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
     let mut nf = plateau.fichier_de(sq) + df
     let mut nr = plateau.rangee_de(sq) + dr
@@ -140,7 +135,6 @@ def coups_dame(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Ar
     return res
 
 # --- Roi et roques ---
-
 def roques(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
     if captures:
         return coups
@@ -177,7 +171,6 @@ def coups_roi(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Arr
     return res
 
 # --- Génération pseudo-légale complète ---
-
 pub def generer_pseudo(p: plateau.Pos, captures: Bool) -> Array[Int]:
     let mut res = array_new[Int]()
     let mut sq = 0
@@ -201,7 +194,6 @@ pub def generer_pseudo(p: plateau.Pos, captures: Bool) -> Array[Int]:
     return res
 
 # --- Filtrage légal ---
-
 pub def coups_legaux(p: plateau.Pos, captures: Bool) -> Array[Int]:
     let pseudo = generer_pseudo(p, captures)
     let mut res = array_new[Int]()
@@ -215,7 +207,6 @@ pub def coups_legaux(p: plateau.Pos, captures: Bool) -> Array[Int]:
     return res
 
 # --- Perft ---
-
 pub def perft(p: plateau.Pos, prof: Int) -> Int:
     if prof == 0:
         return 1
@@ -231,7 +222,6 @@ pub def perft(p: plateau.Pos, prof: Int) -> Int:
     return total
 
 # --- Codec UCI des coups ---
-
 pub def coup_vers_uci(code: Int) -> String:
     let d = plateau.m_depuis(code)
     let v = plateau.m_vers(code)
