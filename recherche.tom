@@ -76,12 +76,16 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
     let en_chec = plateau.est_en_chec(p, p.camp)
     if not en_chec and stat >= beta:
         return Res(0, stat, 1, false)
-    let liste = coups.coups_legaux(p)
+    # 0.2 : hors échec, la liste ne contient que les coups bruyants (captures,
+    # en passant, promotions) ; en échec, tous les coups légaux (évasions).
+    let liste = coups.coups_legaux(p, not en_chec)
     let n = array_len[Int](liste)
-    if n == 0:
-        if en_chec:
-            return Res(0, -VAL_MATE() + ply, 1, false)
-        return Res(0, 0, 1, false)
+    if n == 0 and en_chec:
+        return Res(0, -VAL_MATE() + ply, 1, false)
+    # Hors échec sans capture : la boucle ci-dessous ne s'exécute pas et on
+    # rend le stand-pat (meilleur = stat). Limite documentée : le pat n'est
+    # pas détecté à cette profondeur (il l'est par la recherche principale,
+    # qui génère la liste complète à chaque nœud prof >= 1).
     let mut a = alpha
     let mut meilleur = stat
     let mut meilleur_coup = 0
@@ -95,22 +99,21 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
     let mut i = 0
     while i < n and not abandon and not coupure:
         let c = liste[i]
-        if en_chec or score_coup(p, c) > 0:
-            let p2 = plateau.faire(p, c)
-            let acc2 = nnue.acc_apres(r, acc, p, p2, c)
-            let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns)
-            noeuds = noeuds + res.noeuds
-            if res.stop:
-                abandon = true
-            else:
-                let s2 = -res.score
-                if s2 > meilleur:
-                    meilleur = s2
-                    meilleur_coup = c
-                if s2 > a:
-                    a = s2
-                if a >= beta:
-                    coupure = true
+        let p2 = plateau.faire(p, c)
+        let acc2 = nnue.acc_apres(r, acc, p, p2, c)
+        let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns)
+        noeuds = noeuds + res.noeuds
+        if res.stop:
+            abandon = true
+        else:
+            let s2 = -res.score
+            if s2 > meilleur:
+                meilleur = s2
+                meilleur_coup = c
+            if s2 > a:
+                a = s2
+            if a >= beta:
+                coupure = true
         i = i + 1
     if abandon:
         return Res(0, 0, noeuds, true)
@@ -172,5 +175,5 @@ pub def chercher(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alp
         return quiescence(r, p, acc, alpha, beta, ply, QPROF_MAX(), limite_ns)
     # le tableau est lié à un let nommé : passé en temporaire d'argument il
     # fuiterait (les temporaires ne sont jamais libérés en TOM)
-    let liste = coups.coups_legaux(p)
+    let liste = coups.coups_legaux(p, false)
     return chercher_liste(r, p, acc, prof, alpha, beta, ply, limite_ns, 0, liste)

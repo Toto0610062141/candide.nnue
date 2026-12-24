@@ -13,7 +13,7 @@ import nnue
 import recherche
 
 def NOM_MOTEUR() -> String:
-    return "Candide-NNUE 0.1"
+    return "Candide-NNUE 0.2"
 
 def ecrire(s: String):
     let _r = stdout_write(s)
@@ -44,7 +44,7 @@ def verif_depuis(r: nnue.Reseau, fen: String, plies: Int) -> Int:
             let mut ply = 0
             let mut fini = false
             while ply < plies and not fini:
-                let liste = coups.coups_legaux(p)
+                let liste = coups.coups_legaux(p, false)
                 let n = array_len[Int](liste)
                 if n == 0:
                     fini = true
@@ -125,7 +125,7 @@ def commande_bench(r: nnue.Reseau, prof: Int):
 def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[String]):
     let debut = monotonic_ns()
     # position terminale (mat ou pat) : aucun coup légal, convention UCI 0000
-    if array_len[Int](coups.coups_legaux(pos)) == 0:
+    if array_len[Int](coups.coups_legaux(pos, false)) == 0:
         ecrire("bestmove 0000\n")
         return
     let mut limite = debut + 60000000000
@@ -182,7 +182,7 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
     let mut prof = 1
     let mut continue2 = true
     while prof <= prof_max and continue2:
-        let mut liste = coups.coups_legaux(pos)
+        let mut liste = coups.coups_legaux(pos, false)
         if meilleur.coup != 0:
             let n = array_len[Int](liste)
             let mut j = 0
@@ -204,7 +204,7 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
                 continue2 = false
         prof = prof + 1
     if meilleur.coup == 0:
-        let liste = coups.coups_legaux(pos)
+        let liste = coups.coups_legaux(pos, false)
         if array_len[Int](liste) > 0:
             meilleur = recherche.Res(liste[0], 0, 0, false)
     ecrire(joindre(["bestmove ", coups.coup_vers_uci(meilleur.coup), "\n"]))
@@ -268,7 +268,7 @@ def boucle(r: nnue.Reseau) -> Int:
                     elif cmd == "divide":
                         if array_len[String](mots) > 1:
                             let prof = unwrap_or_result[Int, ParseError](parse_int(mots[1]), 1)
-                            let liste = coups.coups_legaux(pos)
+                            let liste = coups.coups_legaux(pos, false)
                             let mut i = 0
                             while i < array_len[Int](liste):
                                 let c = liste[i]

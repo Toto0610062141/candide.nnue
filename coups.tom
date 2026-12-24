@@ -3,9 +3,17 @@
 # Toutes les fonctions sont pures : elles prennent une position et rendent des
 # valeurs (listes de coups encodés en Int, cf. plateau.tom). La légalité est
 # filtrée en jouant le coup puis en vérifiant que son auteur n'est pas en échec.
+#
+# Drapeau `captures` (introduit en 0.2) : quand il est vrai, la génération ne
+# produit que les coups « bruyants » — captures, prises en passant, promotions
+# (y compris promotion par avance silencieuse). La quiescence l'utilise pour ne
+# pas générer les coups calmes. Il ne change jamais le résultat de perft,
+# toujours appelé avec captures = false.
+
 import plateau
 
 # --- Promotions ---
+
 def promos(coups: Array[Int], d: Int, v: Int, coul: Int) -> Array[Int]:
     let mut r = array_push[Int](coups, plateau.assembler(d, v, plateau.code_piece(plateau.T_DAME(), coul), 0))
     r = array_push[Int](r, plateau.assembler(d, v, plateau.code_piece(plateau.T_TOUR(), coul), 0))
@@ -14,6 +22,7 @@ def promos(coups: Array[Int], d: Int, v: Int, coul: Int) -> Array[Int]:
     return r
 
 # --- Pions ---
+
 def captures_pion(p: plateau.Pos, sq: Int, df: Int, coups: Array[Int]) -> Array[Int]:
     let coul = p.camp
     let f = plateau.fichier_de(sq) + df
@@ -37,7 +46,7 @@ def captures_pion(p: plateau.Pos, sq: Int, df: Int, coups: Array[Int]) -> Array[
         res = array_push[Int](res, plateau.assembler(sq, v, 0, plateau.DR_EP()))
     return res
 
-def coups_pion(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
+def coups_pion(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
     let coul = p.camp
     let mut dir = 8
     let mut r_depart = 1
@@ -50,8 +59,9 @@ def coups_pion(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
     let v1 = sq + dir
     if v1 >= 0 and v1 <= 63 and p.cases[v1] == 0:
         if plateau.rangee_de(v1) == r_promo:
+            # promotion par avance : coup bruyant, toujours généré
             res = promos(res, sq, v1, coul)
-        else:
+        elif not captures:
             res = array_push[Int](res, plateau.assembler(sq, v1, 0, 0))
             if plateau.rangee_de(sq) == r_depart:
                 let v2 = sq + 2 * dir
@@ -62,30 +72,36 @@ def coups_pion(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
     return res
 
 # --- Cavaliers et roi (sauts d'une case) ---
-def saut_simple(p: plateau.Pos, sq: Int, df: Int, dr: Int, coups: Array[Int]) -> Array[Int]:
+
+def saut_simple(p: plateau.Pos, sq: Int, df: Int, dr: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
     let f = plateau.fichier_de(sq) + df
     let r = plateau.rangee_de(sq) + dr
     if f < 0 or f > 7 or r < 0 or r > 7:
         return coups
     let v = r * 8 + f
     let cible = p.cases[v]
-    if cible == 0 or plateau.couleur_de(cible) != p.camp:
+    if cible == 0:
+        if captures:
+            return coups
+        return array_push[Int](coups, plateau.assembler(sq, v, 0, 0))
+    if plateau.couleur_de(cible) != p.camp:
         return array_push[Int](coups, plateau.assembler(sq, v, 0, 0))
     return coups
 
-def coups_cavalier(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
-    let mut res = saut_simple(p, sq, 1, 2, coups)
-    res = saut_simple(p, sq, 2, 1, res)
-    res = saut_simple(p, sq, 2, -1, res)
-    res = saut_simple(p, sq, 1, -2, res)
-    res = saut_simple(p, sq, -1, -2, res)
-    res = saut_simple(p, sq, -2, -1, res)
-    res = saut_simple(p, sq, -2, 1, res)
-    res = saut_simple(p, sq, -1, 2, res)
+def coups_cavalier(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
+    let mut res = saut_simple(p, sq, 1, 2, captures, coups)
+    res = saut_simple(p, sq, 2, 1, captures, res)
+    res = saut_simple(p, sq, 2, -1, captures, res)
+    res = saut_simple(p, sq, 1, -2, captures, res)
+    res = saut_simple(p, sq, -1, -2, captures, res)
+    res = saut_simple(p, sq, -2, -1, captures, res)
+    res = saut_simple(p, sq, -2, 1, captures, res)
+    res = saut_simple(p, sq, -1, 2, captures, res)
     return res
 
 # --- Pièces glissantes ---
-def coups_glissant(p: plateau.Pos, sq: Int, df: Int, dr: Int, coups: Array[Int]) -> Array[Int]:
+
+def coups_glissant(p: plateau.Pos, sq: Int, df: Int, dr: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
     let mut nf = plateau.fichier_de(sq) + df
     let mut nr = plateau.rangee_de(sq) + dr
     let mut res = coups
@@ -94,7 +110,8 @@ def coups_glissant(p: plateau.Pos, sq: Int, df: Int, dr: Int, coups: Array[Int])
         let v = nr * 8 + nf
         let cible = p.cases[v]
         if cible == 0:
-            res = array_push[Int](res, plateau.assembler(sq, v, 0, 0))
+            if not captures:
+                res = array_push[Int](res, plateau.assembler(sq, v, 0, 0))
         else:
             if plateau.couleur_de(cible) != p.camp:
                 res = array_push[Int](res, plateau.assembler(sq, v, 0, 0))
@@ -103,27 +120,30 @@ def coups_glissant(p: plateau.Pos, sq: Int, df: Int, dr: Int, coups: Array[Int])
         nr = nr + dr
     return res
 
-def coups_fou(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
-    let mut res = coups_glissant(p, sq, 1, 1, coups)
-    res = coups_glissant(p, sq, 1, -1, res)
-    res = coups_glissant(p, sq, -1, 1, res)
-    res = coups_glissant(p, sq, -1, -1, res)
+def coups_fou(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
+    let mut res = coups_glissant(p, sq, 1, 1, captures, coups)
+    res = coups_glissant(p, sq, 1, -1, captures, res)
+    res = coups_glissant(p, sq, -1, 1, captures, res)
+    res = coups_glissant(p, sq, -1, -1, captures, res)
     return res
 
-def coups_tour(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
-    let mut res = coups_glissant(p, sq, 1, 0, coups)
-    res = coups_glissant(p, sq, -1, 0, res)
-    res = coups_glissant(p, sq, 0, 1, res)
-    res = coups_glissant(p, sq, 0, -1, res)
+def coups_tour(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
+    let mut res = coups_glissant(p, sq, 1, 0, captures, coups)
+    res = coups_glissant(p, sq, -1, 0, captures, res)
+    res = coups_glissant(p, sq, 0, 1, captures, res)
+    res = coups_glissant(p, sq, 0, -1, captures, res)
     return res
 
-def coups_dame(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
-    let mut res = coups_fou(p, sq, coups)
-    res = coups_tour(p, sq, res)
+def coups_dame(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
+    let mut res = coups_fou(p, sq, captures, coups)
+    res = coups_tour(p, sq, captures, res)
     return res
 
 # --- Roi et roques ---
-def roques(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
+
+def roques(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
+    if captures:
+        return coups
     let coul = p.camp
     let mut res = coups
     if coul == 0 and sq == 4:
@@ -144,20 +164,21 @@ def roques(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
                 res = array_push[Int](res, plateau.assembler(60, 58, 0, plateau.DR_GRAND_ROQUE()))
     return res
 
-def coups_roi(p: plateau.Pos, sq: Int, coups: Array[Int]) -> Array[Int]:
-    let mut res = saut_simple(p, sq, 1, 0, coups)
-    res = saut_simple(p, sq, -1, 0, res)
-    res = saut_simple(p, sq, 0, 1, res)
-    res = saut_simple(p, sq, 0, -1, res)
-    res = saut_simple(p, sq, 1, 1, res)
-    res = saut_simple(p, sq, 1, -1, res)
-    res = saut_simple(p, sq, -1, 1, res)
-    res = saut_simple(p, sq, -1, -1, res)
-    res = roques(p, sq, res)
+def coups_roi(p: plateau.Pos, sq: Int, captures: Bool, coups: Array[Int]) -> Array[Int]:
+    let mut res = saut_simple(p, sq, 1, 0, captures, coups)
+    res = saut_simple(p, sq, -1, 0, captures, res)
+    res = saut_simple(p, sq, 0, 1, captures, res)
+    res = saut_simple(p, sq, 0, -1, captures, res)
+    res = saut_simple(p, sq, 1, 1, captures, res)
+    res = saut_simple(p, sq, 1, -1, captures, res)
+    res = saut_simple(p, sq, -1, 1, captures, res)
+    res = saut_simple(p, sq, -1, -1, captures, res)
+    res = roques(p, sq, captures, res)
     return res
 
 # --- Génération pseudo-légale complète ---
-pub def generer_pseudo(p: plateau.Pos) -> Array[Int]:
+
+pub def generer_pseudo(p: plateau.Pos, captures: Bool) -> Array[Int]:
     let mut res = array_new[Int]()
     let mut sq = 0
     while sq < 64:
@@ -165,23 +186,24 @@ pub def generer_pseudo(p: plateau.Pos) -> Array[Int]:
         if pc != 0 and plateau.couleur_de(pc) == p.camp:
             let t = plateau.type_de(pc)
             if t == plateau.T_PION():
-                res = coups_pion(p, sq, res)
+                res = coups_pion(p, sq, captures, res)
             elif t == plateau.T_CAVALIER():
-                res = coups_cavalier(p, sq, res)
+                res = coups_cavalier(p, sq, captures, res)
             elif t == plateau.T_FOU():
-                res = coups_fou(p, sq, res)
+                res = coups_fou(p, sq, captures, res)
             elif t == plateau.T_TOUR():
-                res = coups_tour(p, sq, res)
+                res = coups_tour(p, sq, captures, res)
             elif t == plateau.T_DAME():
-                res = coups_dame(p, sq, res)
+                res = coups_dame(p, sq, captures, res)
             else:
-                res = coups_roi(p, sq, res)
+                res = coups_roi(p, sq, captures, res)
         sq = sq + 1
     return res
 
 # --- Filtrage légal ---
-pub def coups_legaux(p: plateau.Pos) -> Array[Int]:
-    let pseudo = generer_pseudo(p)
+
+pub def coups_legaux(p: plateau.Pos, captures: Bool) -> Array[Int]:
+    let pseudo = generer_pseudo(p, captures)
     let mut res = array_new[Int]()
     let mut i = 0
     while i < array_len[Int](pseudo):
@@ -193,10 +215,11 @@ pub def coups_legaux(p: plateau.Pos) -> Array[Int]:
     return res
 
 # --- Perft ---
+
 pub def perft(p: plateau.Pos, prof: Int) -> Int:
     if prof == 0:
         return 1
-    let liste = coups_legaux(p)
+    let liste = coups_legaux(p, false)
     if prof == 1:
         return array_len[Int](liste)
     let mut total = 0
@@ -208,6 +231,7 @@ pub def perft(p: plateau.Pos, prof: Int) -> Int:
     return total
 
 # --- Codec UCI des coups ---
+
 pub def coup_vers_uci(code: Int) -> String:
     let d = plateau.m_depuis(code)
     let v = plateau.m_vers(code)
@@ -245,7 +269,7 @@ pub def analyser_coup(p: plateau.Pos, s: String) -> Int:
             promo = plateau.code_piece(plateau.T_FOU(), p.camp)
         elif car == 110:
             promo = plateau.code_piece(plateau.T_CAVALIER(), p.camp)
-    let liste = coups_legaux(p)
+    let liste = coups_legaux(p, false)
     let mut i = 0
     while i < array_len[Int](liste):
         let c = liste[i]
