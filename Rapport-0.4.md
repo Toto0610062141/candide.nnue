@@ -33,7 +33,7 @@ Détail des mesures dans les messages de commit (`75ad18c`, `ba18a09`,
 | 0.4 (G1+G1b) vs 0.3 | **15,5/40** (3V/25N/12D) | régression malgré -60 % de nœuds → leçon sur le temps mur |
 | G1 seul vs 0.3 | **15,0/40** (3V/24N/13D) | PVS seul perd aussi → rollback de G1 |
 | SEE vs 0.3 | **20,5/40** (7V/27N/6D, 94,6 plis) | avantage mince (dans le bruit à 40 parties) mais cohérent avec les benchs → **SEE gardé** |
-| SEE vs Candide 1.0 | _en cours (lancé en fin de nuit)_ | résultat consigné au réveil ; référence 0.2 vs C1.0 = 35,0/40 |
+| SEE vs Candide 1.0 | **31,5/40** (24V/15N/1D, 59,8 plis, 0 illégal) | victoire nette ; références : 0.1 = 28,5/40, 0.2 = 35,0/40 — écarts non monotones dans le bruit sur un adversaire saturé, l'échelle fiable reste les matchs internes |
 
 ## Bug trouvé et corrigé pendant le chantier
 
