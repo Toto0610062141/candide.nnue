@@ -15,7 +15,6 @@
 #     boucle qui alloue à chaque tour (faire, acc_apres), cela fuitrait ;
 #   - l'horloge est consultée à chaque nœud : le coût est négligeable devant
 #     une évaluation NNUE, et la précision d'arrêt est meilleure.
-
 import plateau
 import coups
 import nnue
@@ -36,7 +35,6 @@ pub struct Res:
     stop: Bool
 
 # --- Ordonnancement des coups ---
-
 def val_piece(t: Int) -> Int:
     if t == plateau.T_PION():
         return 100
@@ -69,7 +67,6 @@ pub def score_coup(p: plateau.Pos, code: Int) -> Int:
 # Évaluation statique (stand-pat) puis captures ; si le camp au trait est en
 # échec, tous les coups légaux sont examinés (pas de stand-pat). Profondeur
 # bornée par QPROF_MAX pour terminer même en cas d'échecs perpétuels.
-
 def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta: Int, ply: Int, qprof: Int, limite_ns: Int) -> Res:
     if monotonic_ns() >= limite_ns:
         return Res(0, 0, 1, true)
@@ -125,7 +122,6 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
 # meilleur coup précédent en tête) ; chercher la génère. Deux passes :
 # coups bruyants (score_coup > 0) d'abord, puis calmes ; le coup favori
 # (racine) n'est joué qu'en première passe.
-
 pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, favori: Int, liste: Array[Int]) -> Res:
     if monotonic_ns() >= limite_ns:
         return Res(0, 0, 1, true)

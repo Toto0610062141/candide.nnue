@@ -25,13 +25,11 @@
 # Mutation justifiée (brief) : acc_apres copie l'accumulateur puis applique
 # ses deltas en place dans la copie — c'est le « accumulateur NNUE », endroit
 # légitime de mutation locale encapsulée dans ce module.
-
 import plateau
 import std.io
 import std.collections
 
 # --- Décodage des scalaires (little-endian, signés) — repris à l'identique ---
-
 pub def i16a(d: Array[UInt], off: Int) -> Int:
     let v = uint_to_int(d[off]) + 256 * uint_to_int(d[off + 1])
     if v >= 32768:
@@ -54,7 +52,6 @@ pub def u32a(d: Array[UInt], off: Int) -> Int:
     return uint_to_int(d[off]) + 256 * uint_to_int(d[off + 1]) + 65536 * uint_to_int(d[off + 2]) + 16777216 * uint_to_int(d[off + 3])
 
 # --- Petites utilités — reprises à l'identique ---
-
 pub def borne(x: Int, lo: Int, hi: Int) -> Int:
     if x < lo:
         return lo
@@ -91,7 +88,6 @@ pub def orient(c: Int, s: Int) -> Int:
 # (les deux lignes littérales vaudront partout la même chose, vérifié par la
 # parité) : pièce amie = 1 + 128*(6-type), pièce ennemie = 65 + 128*(6-type) ;
 # les rois valent 0 (ils ne sont pas des features, seule leur case indexe).
-
 pub def piece_index(c: Int, pc: Int) -> Int:
     let t = plateau.type_de(pc)
     if t == plateau.T_ROI():
@@ -105,7 +101,6 @@ pub def feature(persp: Int, pc: Int, sq: Int, roi_sq: Int) -> Int:
     return orient(persp, sq) + piece_index(persp, pc) + 641 * orient(persp, roi_sq)
 
 # --- Réseau pré-décodé ---
-
 pub struct Reseau:
     ft_biais: Array[Int]
     ft_poids: Array[Int]
@@ -171,7 +166,6 @@ pub def charger_reseau(chemin: String) -> Result[Reseau, String]:
 #
 # Ordre fixe : perspective Blancs dans acc[0..255], perspective Noirs dans
 # acc[256..511]. evaluer lit la perspective du camp au trait en premier.
-
 pub def acc_initial(r: Reseau, p: plateau.Pos) -> Array[Int]:
     let mut acc = array_new[Int]()
     let mut persp = 0
@@ -208,7 +202,6 @@ pub def acc_initial(r: Reseau, p: plateau.Pos) -> Array[Int]:
 #   - sinon, deltas : pièce déplacée (retirée de la case de départ, ajoutée sur
 #     la case d'arrivée, promue le cas échéant), pièce capturée (retirée ;
 #     case différente pour la prise en passant), tour déplacée par un roque.
-
 pub def acc_apres(r: Reseau, acc: Array[Int], avant: plateau.Pos, apres: plateau.Pos, code: Int) -> Array[Int]:
     let d = plateau.m_depuis(code)
     let v = plateau.m_vers(code)
@@ -242,8 +235,8 @@ pub def acc_apres(r: Reseau, acc: Array[Int], avant: plateau.Pos, apres: plateau
                         acc2[persp * 256 + jj] = acc2[persp * 256 + jj] + r.ft_poids[base + jj]
                         jj = jj + 1
                 sq = sq + 1
+        # deltas de features (jamais de roi)
         else:
-            # deltas de features (jamais de roi)
             let mut retirer = array_new[Int]()
             let mut ajouter = array_new[Int]()
             if t != plateau.T_ROI():
@@ -299,7 +292,6 @@ pub def acc_apres(r: Reseau, acc: Array[Int], avant: plateau.Pos, apres: plateau
 # sautées), couche 2 32->32 (idem), sortie (biais + somme)/16 tronqué vers
 # zéro. (Une première version fusionnait le transform dans la couche 1 :
 # mesuré 32 fois plus de transforms, abandonné.)
-
 pub def evaluer(r: Reseau, acc: Array[Int], camp: Int) -> Int:
     let mut entree = array_new[Int]()
     let mut i = 0

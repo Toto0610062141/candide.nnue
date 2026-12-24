@@ -12,11 +12,9 @@
 #
 # Les fonctions de ce module sont pures : faire() rend une NOUVELLE position,
 # l'ancienne n'est jamais modifiée (style immuable par défaut).
-
 import std.collections
 
 # --- Constantes nommées (TOM n'a pas de constantes : fonctions pures) ---
-
 pub def VIDE() -> Int:
     return 0
 
@@ -54,7 +52,6 @@ pub def DR_DOUBLE() -> Int:
     return 4
 
 # --- Codes pièces ---
-
 pub def code_piece(t: Int, coul: Int) -> Int:
     return t + 6 * coul
 
@@ -65,7 +62,6 @@ pub def couleur_de(pc: Int) -> Int:
     return (pc - 1) / 6
 
 # --- Cases ---
-
 pub def fichier_de(sq: Int) -> Int:
     return sq % 8
 
@@ -79,7 +75,6 @@ def case_valide(f: Int, r: Int) -> Bool:
     return f >= 0 and f <= 7 and r >= 0 and r <= 7
 
 # --- Codec des coups ---
-
 pub def assembler(d: Int, v: Int, promo: Int, dra: Int) -> Int:
     return d + 64 * v + 4096 * promo + 65536 * dra
 
@@ -102,7 +97,6 @@ pub def m_drapeau(c: Int) -> Int:
 # ep : case de prise en passant (-1 si aucune). demi : demi-coups depuis la
 # dernière capture ou avance de pion (règle des 50 coups). numero : numéro du
 # coup complet (incrémenté après chaque coup des Noirs).
-
 pub struct Pos:
     cases: Array[Int]
     camp: Int
@@ -122,7 +116,6 @@ def pos_vide() -> Pos:
     return Pos(cases, 0, 0x0, -1, 0, 0, 0, 1)
 
 # --- Découpage en mots (repris du module NNUE de référence) ---
-
 pub def decouper(s: String) -> Array[String]:
     let mut mots = array_new[String]()
     let mut cur = ""
@@ -138,7 +131,6 @@ pub def decouper(s: String) -> Array[String]:
     return mots
 
 # --- Conversion case <-> notation algébrique ---
-
 pub def analyser_case(s: String) -> Int:
     if byte_len(s) < 2:
         return -1
@@ -153,7 +145,6 @@ pub def case_alg(sq: Int) -> String:
     return unwrap_or_result[String, ParseError](string_from_bytes(octets), "??")
 
 # --- Lecture FEN ---
-
 def piece_depuis_fen(code: Int) -> Int:
     if code == 75:
         return 1
@@ -260,7 +251,6 @@ pub def pos_depart() -> Pos:
 # est_attaquee(p, sq, par) : la case sq est-elle attaquée par le camp `par` ?
 # On part de la case cible et on regarde vers l'extérieur (pions, cavaliers,
 # roi, puis rayons glissants).
-
 def saut_atteint(p: Pos, f: Int, r: Int, df: Int, dr: Int, pc: Int) -> Bool:
     let nf = f + df
     let nr = r + dr
@@ -332,7 +322,6 @@ pub def est_en_chec(p: Pos, s: Int) -> Bool:
 # faire(p, code) rend la position après le coup. Pure : nouvelle copie du
 # plateau (slice_array), l'ancienne position est intacte. C'est le seul
 # endroit qui construit une Pos « à la main » ; tout le reste compose.
-
 def sans_bits(x: UInt, m: UInt) -> UInt:
     return bit_and(x, bit_not(m))
 

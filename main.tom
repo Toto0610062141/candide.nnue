@@ -7,7 +7,6 @@
 #
 # Commandes : uci, isready, ucinewgame, position, go, quit (UCI) ;
 # perft, divide, eval, evals, verif, bench (diagnostic et portes chiffrées).
-
 import plateau
 import coups
 import nnue
@@ -34,7 +33,6 @@ def joindre(morceaux: Array[String]) -> String:
 # à chaque demi-coup, l'accumulateur incrémental (acc_apres) à l'accumulateur
 # recalculé from scratch (acc_initial), ainsi que les scores d'évaluation.
 # Rend l'écart maximal observé (0 = parfait ; >= 1000000 = écart de score).
-
 def verif_depuis(r: nnue.Reseau, fen: String, plies: Int) -> Int:
     match plateau.pos_fen(fen):
         Err(_):
@@ -87,7 +85,6 @@ def commande_verif(r: nnue.Reseau):
         ecrire(joindre(["verif : ECHEC — ecart max = ", to_string(pire), "\n"]))
 
 # --- Sortie UCI pendant la recherche ---
-
 def ligne_info(prof: Int, score: Int, noeuds: Int, ms: Int, coup: Int) -> String:
     let mut nps = 0
     if ms > 0:
@@ -101,7 +98,6 @@ def ligne_info(prof: Int, score: Int, noeuds: Int, ms: Int, coup: Int) -> String
     return joindre(["info depth ", to_string(prof), " ", sc, " nodes ", to_string(noeuds), " time ", to_string(ms), " nps ", to_string(nps), " pv ", coups.coup_vers_uci(coup), "\n"])
 
 # --- Bench (porte 6) : nœuds/seconde de recherche à profondeur fixe ---
-
 def bench_sur(r: nnue.Reseau, fen: String, nom: String, prof: Int):
     match plateau.pos_fen(fen):
         Err(_):
@@ -126,7 +122,6 @@ def commande_bench(r: nnue.Reseau, prof: Int):
 # La boucle de deepening vit ici (les E/S sont confinées à ce fichier) ;
 # recherche.chercher_liste reste pure. Le meilleur coup de l'itération
 # précédente est placé en tête de liste (favori).
-
 def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[String]):
     let debut = monotonic_ns()
     # position terminale (mat ou pat) : aucun coup légal, convention UCI 0000
@@ -215,7 +210,6 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
     ecrire(joindre(["bestmove ", coups.coup_vers_uci(meilleur.coup), "\n"]))
 
 # --- Boucle principale ---
-
 def boucle(r: nnue.Reseau) -> Int:
     let mut pos = plateau.pos_depart()
     let mut acc = nnue.acc_initial(r, pos)
