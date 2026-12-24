@@ -52,7 +52,7 @@ unitaires avant d'être mesuré en bench**.
   benchs favorables partout) ; `NOM_MOTEUR` = « Candide-NNUE 0.4 ».
   Push + tag v0.4 **soumis au feu vert de Thomas** (jamais de push sans son go).
 - G1, G1b, G2 : mesurés puis rollbackés (régressions ou absence de gain).
-- Décompte : 1 430 lignes (v0.3) → 1 560 avec SEE (budget 2 000).
+- Décompte : 1 430 lignes (v0.3) → 1 561 avec SEE (budget 2 000).
 - Le backend natif de tomc est **fonctionnel** sur le moteur (bugs `5cd1523`
   et `4cff565` résolus et validés de bout en bout, portes 1-2 exactes en
   natif) ; il reste ~3× plus lent que le c11, gap concentré dans le chemin
