@@ -413,19 +413,7 @@ pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: In
             lo = -a - 1
         let mut res = chercher(r, p2, acc2, prof - 1 - reduction, lo, -a, ply + 1, limite_ns, tt, killers)
         if not res.stop and -res.score > a and (reduction > 0 or i2 > 0):
-            if reduction > 0:
-                # LMR (0.4-G1b) : re-recherche à profondeur pleine, d'abord à
-                # fenêtre nulle si ce n'est pas le premier coup, puis à fenêtre
-                # pleine seulement si celle-ci échoue haut aussi.
-                let mut lo2 = -b
-                if i2 > 0:
-                    lo2 = -a - 1
-                res = chercher(r, p2, acc2, prof - 1, lo2, -a, ply + 1, limite_ns, res.tt, res.killers)
-                if i2 > 0 and not res.stop and -res.score > a:
-                    res = chercher(r, p2, acc2, prof - 1, -b, -a, ply + 1, limite_ns, res.tt, res.killers)
-            # PVS simple : la fenêtre nulle a échoué haut → fenêtre pleine
-            else:
-                res = chercher(r, p2, acc2, prof - 1, -b, -a, ply + 1, limite_ns, res.tt, res.killers)
+            res = chercher(r, p2, acc2, prof - 1, -b, -a, ply + 1, limite_ns, res.tt, res.killers)
         tt = res.tt
         killers = res.killers
         noeuds = noeuds + res.noeuds
