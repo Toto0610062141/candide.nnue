@@ -106,7 +106,8 @@ def bench_sur(r: nnue.Reseau, fen: String, nom: String, prof: Int):
             let a = nnue.acc_initial(r, p)
             let debut = monotonic_ns()
             let limite = debut + 600000000000
-            let res = recherche.chercher(r, p, a, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite)
+            let tt0 = recherche.tt_vide()
+            let res = recherche.chercher(r, p, a, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite, tt0)
             let ms = (monotonic_ns() - debut) / 1000000
             let mut nps = 0
             if ms > 0:
@@ -122,12 +123,13 @@ def commande_bench(r: nnue.Reseau, prof: Int):
 # La boucle de deepening vit ici (les E/S sont confinées à ce fichier) ;
 # recherche.chercher_liste reste pure. Le meilleur coup de l'itération
 # précédente est placé en tête de liste (favori).
-def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[String]):
+def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[String], tt0: Array[Int]) -> Array[Int]:
+    let mut tt = tt0
     let debut = monotonic_ns()
     # position terminale (mat ou pat) : aucun coup légal, convention UCI 0000
     if array_len[Int](coups.coups_legaux(pos, false)) == 0:
         ecrire("bestmove 0000\n")
-        return
+        return tt
     let mut limite = debut + 60000000000
     let mut prof_max = 64
     let mut movetime = -1
@@ -177,7 +179,7 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
         if ms < 1000000:
             ms = 1000000
         limite = debut + ms
-    let mut meilleur = recherche.Res(0, 0, 0, false)
+    let mut meilleur = recherche.Res(0, 0, 0, false, tt)
     let mut noeuds_total = 0
     let mut prof = 1
     let mut continue2 = true
@@ -192,7 +194,8 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
                     liste[0] = liste[j]
                     liste[j] = tmp
                 j = j + 1
-        let res = recherche.chercher_liste(r, pos, acc, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite, meilleur.coup, liste)
+        let res = recherche.chercher_liste(r, pos, acc, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite, tt, meilleur.coup, liste)
+        tt = res.tt
         noeuds_total = noeuds_total + res.noeuds
         if res.stop:
             continue2 = false
@@ -206,13 +209,15 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
     if meilleur.coup == 0:
         let liste = coups.coups_legaux(pos, false)
         if array_len[Int](liste) > 0:
-            meilleur = recherche.Res(liste[0], 0, 0, false)
+            meilleur = recherche.Res(liste[0], 0, 0, false, tt)
     ecrire(joindre(["bestmove ", coups.coup_vers_uci(meilleur.coup), "\n"]))
+    return tt
 
 # --- Boucle principale ---
 def boucle(r: nnue.Reseau) -> Int:
     let mut pos = plateau.pos_depart()
     let mut acc = nnue.acc_initial(r, pos)
+    let mut tt = recherche.tt_vide()
     let mut continuer = true
     while continuer:
         match stdin_read_line():
@@ -321,7 +326,7 @@ def boucle(r: nnue.Reseau) -> Int:
                             evs = n * 1000 / ms
                         ecrire(joindre(["beval ", to_string(n), " evals en ", to_string(ms), " ms = ", to_string(evs), " evals/s (somme ", to_string(total), ")\n"]))
                     elif cmd == "go":
-                        commande_go(r, pos, acc, mots)
+                        tt = commande_go(r, pos, acc, mots, tt)
                     elif cmd == "bench":
                         let mut prof = 4
                         if array_len[String](mots) > 1:

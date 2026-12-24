@@ -1,20 +1,28 @@
-# recherche.tom — Recherche alpha-bêta (negamax fail-soft) avec quiescence.
+# recherche.tom — Recherche alpha-bêta (negamax fail-soft) avec quiescence
+# et table de transposition (0.2).
 #
-# Fonctions pures : la position, l'accumulateur NNUE et les compteurs circulent
-# en paramètres et en valeurs de retour (struct Res). Aucun état global.
+# Fonctions pures : la position, l'accumulateur NNUE, la TT et les compteurs
+# circulent en paramètres et en valeurs de retour (struct Res). Aucun état
+# global — TOM n'en a pas, et les Array[T] copient à l'écriture (COW).
 #
-# Choix de conception documentés :
-#   - pas de table de transposition en 0.1 (TOM n'a pas de variables globales
-#     et les Array[T] copient à l'écriture : une grande table mutée en place
-#     coûterait une copie par écriture) ; l'ordonnancement repose sur deux
-#     passes (coups « bruyants » captures/promotions d'abord, puis calmes) et
-#     sur le meilleur coup de l'itération précédente à la racine ;
+# Table de transposition (0.2) : mappage direct, TAILLE_TT entrées de
+# 5 Int (clé 64 bits en deux moitiés, coup, score, prof*4+drapeau). Elle est
+# threadée PAR VALEUR dans la récursion : chaque nœud qui stocke détache une
+# copie (COW) et la rend dans Res.tt ; le parent l'adopte pour les frères
+# suivants. Coût mesuré : une copie de TAILLE_TT*5 Int par stockage. La sonde
+# ne copie rien (lectures seules). Pas de TT dans la quiescence.
+#
+# Autres choix documentés :
 #   - l'arrêt sur temps se propage par un drapeau `stop` dans Res, et les
 #     boucles sortent par condition (pas de `break`) : en TOM, `break` saute
 #     des libérations et les temporaires ne sont jamais libérés — dans une
 #     boucle qui alloue à chaque tour (faire, acc_apres), cela fuitrait ;
-#   - l'horloge est consultée à chaque nœud : le coût est négligeable devant
-#     une évaluation NNUE, et la précision d'arrêt est meilleure.
+#   - l'horloge est consultée à chaque nœud : coût négligeable devant une
+#     évaluation NNUE, précision d'arrêt meilleure ;
+#   - le hachage est un chaînage rotation-xor sur le plateau (UInt, ops non
+#     vérifiées), sans table Zobrist : déterministe, sans état, suffisant pour
+#     une TT à mappage direct dont la clé complète est revérifiée à la sonde.
+
 import plateau
 import coups
 import nnue
@@ -28,13 +36,60 @@ pub def VAL_INF() -> Int:
 def QPROF_MAX() -> Int:
     return 6
 
+def TAILLE_TT() -> Int:
+    return 2048
+
+def LARGEUR_TT() -> Int:
+    return 5
+
 pub struct Res:
     coup: Int
     score: Int
     noeuds: Int
     stop: Bool
+    tt: Array[Int]
+
+# --- Table de transposition ---
+
+pub def tt_vide() -> Array[Int]:
+    let mut tt = array_new[Int]()
+    let mut i = 0
+    while i < TAILLE_TT() * LARGEUR_TT():
+        tt = array_push[Int](tt, 0)
+        i = i + 1
+    return tt
+
+pub def hachage(p: plateau.Pos) -> UInt:
+    let mut h: UInt = 0x9E3779B97F4A7C15
+    let mut sq = 0
+    while sq < 64:
+        let pc = p.cases[sq]
+        h = bit_xor(bit_or(shl(h, 0x5), shr(h, 0x3B)), int_to_uint(pc + 1 + sq * 13))
+        sq = sq + 1
+    h = bit_xor(h, int_to_uint(p.camp + 2))
+    h = bit_xor(h, p.roque)
+    h = bit_xor(h, int_to_uint(p.ep + 1))
+    h = bit_xor(h, shr(h, 0x21))
+    return h
+
+# Scores de mat ajustés par la profondeur (stockés relatifs à la racine).
+
+def score_pour_tt(score: Int, ply: Int) -> Int:
+    if score > VAL_MATE() - 1000:
+        return score + ply
+    if score < -VAL_MATE() + 1000:
+        return score - ply
+    return score
+
+def score_depuis_tt(score: Int, ply: Int) -> Int:
+    if score > VAL_MATE() - 1000:
+        return score - ply
+    if score < -VAL_MATE() + 1000:
+        return score + ply
+    return score
 
 # --- Ordonnancement des coups ---
+
 def val_piece(t: Int) -> Int:
     if t == plateau.T_PION():
         return 100
@@ -64,24 +119,25 @@ pub def score_coup(p: plateau.Pos, code: Int) -> Int:
 
 # --- Quiescence ---
 #
-# Évaluation statique (stand-pat) puis captures ; si le camp au trait est en
-# échec, tous les coups légaux sont examinés (pas de stand-pat). Profondeur
-# bornée par QPROF_MAX pour terminer même en cas d'échecs perpétuels.
-def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta: Int, ply: Int, qprof: Int, limite_ns: Int) -> Res:
+# Évaluation statique (stand-pat) puis coups bruyants (liste captures-seules
+# hors échec, liste complète en échec). Profondeur bornée par QPROF_MAX.
+# Pas de TT ici : la TT est sondée/remplie par la recherche principale.
+
+def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta: Int, ply: Int, qprof: Int, limite_ns: Int, tt: Array[Int]) -> Res:
     if monotonic_ns() >= limite_ns:
-        return Res(0, 0, 1, true)
+        return Res(0, 0, 1, true, tt)
     let stat = nnue.evaluer(r, acc, p.camp)
     if qprof <= 0:
-        return Res(0, stat, 1, false)
+        return Res(0, stat, 1, false, tt)
     let en_chec = plateau.est_en_chec(p, p.camp)
     if not en_chec and stat >= beta:
-        return Res(0, stat, 1, false)
-    # 0.2 : hors échec, la liste ne contient que les coups bruyants (captures,
+        return Res(0, stat, 1, false, tt)
+    # hors échec, la liste ne contient que les coups bruyants (captures,
     # en passant, promotions) ; en échec, tous les coups légaux (évasions).
     let liste = coups.coups_legaux(p, not en_chec)
     let n = array_len[Int](liste)
     if n == 0 and en_chec:
-        return Res(0, -VAL_MATE() + ply, 1, false)
+        return Res(0, -VAL_MATE() + ply, 1, false, tt)
     # Hors échec sans capture : la boucle ci-dessous ne s'exécute pas et on
     # rend le stand-pat (meilleur = stat). Limite documentée : le pat n'est
     # pas détecté à cette profondeur (il l'est par la recherche principale,
@@ -101,7 +157,7 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
         let c = liste[i]
         let p2 = plateau.faire(p, c)
         let acc2 = nnue.acc_apres(r, acc, p, p2, c)
-        let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns)
+        let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns, tt)
         noeuds = noeuds + res.noeuds
         if res.stop:
             abandon = true
@@ -116,26 +172,59 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
                 coupure = true
         i = i + 1
     if abandon:
-        return Res(0, 0, noeuds, true)
-    return Res(meilleur_coup, meilleur, noeuds, false)
+        return Res(0, 0, noeuds, true, tt)
+    return Res(meilleur_coup, meilleur, noeuds, false, tt)
 
 # --- Recherche principale ---
 #
 # chercher_liste reçoit la liste des coups (la racine la réordonne avec son
-# meilleur coup précédent en tête) ; chercher la génère. Deux passes :
+# meilleur coup précédent en tête) et la TT ; chercher la génère. Deux passes :
 # coups bruyants (score_coup > 0) d'abord, puis calmes ; le coup favori
-# (racine) n'est joué qu'en première passe.
-pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, favori: Int, liste: Array[Int]) -> Res:
+# (racine ou coup TT) n'est joué qu'en première passe.
+#
+# Sonde TT en entrée : coupe si l'entrée est assez profonde (drapeau exact,
+# borne basse/haute), sinon resserre la fenêtre ; le coup stocké devient le
+# favori. Stockage en sortie (hors abandon) avec drapeau exact/basse/haute
+# relatif à la fenêtre d'origine.
+
+pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, tt0: Array[Int], favori: Int, liste: Array[Int]) -> Res:
+    let mut tt = tt0
     if monotonic_ns() >= limite_ns:
-        return Res(0, 0, 1, true)
+        return Res(0, 0, 1, true, tt)
     if p.demi >= 100:
-        return Res(0, 0, 1, false)
+        return Res(0, 0, 1, false, tt)
     let n = array_len[Int](liste)
     if n == 0:
         if plateau.est_en_chec(p, p.camp):
-            return Res(0, -VAL_MATE() + ply, 1, false)
-        return Res(0, 0, 1, false)
+            return Res(0, -VAL_MATE() + ply, 1, false, tt)
+        return Res(0, 0, 1, false, tt)
+    # --- sonde TT ---
+    let h = hachage(p)
+    let idx = uint_to_int(bit_and(h, int_to_uint(TAILLE_TT() - 1)))
+    let base = idx * LARGEUR_TT()
     let mut a = alpha
+    let mut b = beta
+    let mut fav = favori
+    if uint_to_int(bit_and(h, 0xFFFFFFFF)) == tt[base] and uint_to_int(shr(h, 0x20)) == tt[base + 1]:
+        let prof_tt = tt[base + 4] / LARGEUR_TT()
+        let drapeau = tt[base + 4] % LARGEUR_TT()
+        let s = score_depuis_tt(tt[base + 3], ply)
+        if prof_tt >= prof:
+            if drapeau == 0:
+                return Res(tt[base + 2], s, 1, false, tt)
+            if drapeau == 1:
+                if s >= b:
+                    return Res(tt[base + 2], s, 1, false, tt)
+                if s > a:
+                    a = s
+            else:
+                if s <= a:
+                    return Res(tt[base + 2], s, 1, false, tt)
+                if s < b:
+                    b = s
+        if fav == 0:
+            fav = tt[base + 2]
+    # --- boucle des coups ---
     let mut meilleur = -VAL_INF()
     let mut meilleur_coup = 0
     let mut noeuds = 1
@@ -146,12 +235,13 @@ pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: In
         let mut i = 0
         while i < n and not abandon and not coupure:
             let c = liste[i]
-            let dabord = c == favori
+            let dabord = c == fav
             let bruyant = score_coup(p, c) > 0
             if (passe == 0 and (bruyant or dabord)) or (passe == 1 and not bruyant and not dabord):
                 let p2 = plateau.faire(p, c)
                 let acc2 = nnue.acc_apres(r, acc, p, p2, c)
-                let res = chercher(r, p2, acc2, prof - 1, -beta, -a, ply + 1, limite_ns)
+                let res = chercher(r, p2, acc2, prof - 1, -b, -a, ply + 1, limite_ns, tt)
+                tt = res.tt
                 noeuds = noeuds + res.noeuds
                 if res.stop:
                     abandon = true
@@ -162,18 +252,30 @@ pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: In
                         meilleur_coup = c
                     if s2 > a:
                         a = s2
-                    if a >= beta:
+                    if a >= b:
                         coupure = true
             i = i + 1
         passe = passe + 1
     if abandon:
-        return Res(0, 0, noeuds, true)
-    return Res(meilleur_coup, meilleur, noeuds, false)
+        return Res(0, 0, noeuds, true, tt)
+    # --- stockage TT (fenêtre d'origine alpha/beta) ---
+    let mut drapeau = 0
+    if meilleur <= alpha:
+        drapeau = 2
+    elif meilleur >= beta:
+        drapeau = 1
+    let mut tt2 = tt
+    tt2[base] = uint_to_int(bit_and(h, 0xFFFFFFFF))
+    tt2[base + 1] = uint_to_int(shr(h, 0x20))
+    tt2[base + 2] = meilleur_coup
+    tt2[base + 3] = score_pour_tt(meilleur, ply)
+    tt2[base + 4] = prof * LARGEUR_TT() + drapeau
+    return Res(meilleur_coup, meilleur, noeuds, false, tt2)
 
-pub def chercher(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int) -> Res:
+pub def chercher(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, tt: Array[Int]) -> Res:
     if prof <= 0:
-        return quiescence(r, p, acc, alpha, beta, ply, QPROF_MAX(), limite_ns)
+        return quiescence(r, p, acc, alpha, beta, ply, QPROF_MAX(), limite_ns, tt)
     # le tableau est lié à un let nommé : passé en temporaire d'argument il
     # fuiterait (les temporaires ne sont jamais libérés en TOM)
     let liste = coups.coups_legaux(p, false)
-    return chercher_liste(r, p, acc, prof, alpha, beta, ply, limite_ns, 0, liste)
+    return chercher_liste(r, p, acc, prof, alpha, beta, ply, limite_ns, tt, 0, liste)
