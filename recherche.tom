@@ -50,6 +50,9 @@ def QPROF_MAX() -> Int:
 def MARGE_FUTILITE() -> Int:
     return 250
 
+def MARGE_DELTA() -> Int:
+    return 200
+
 def TAILLE_TT() -> Int:
     return 2048
 
@@ -144,6 +147,8 @@ pub def score_coup(p: plateau.Pos, code: Int) -> Int:
 #
 # Évaluation statique (stand-pat) puis coups bruyants (liste captures-seules
 # hors échec, liste complète en échec). Profondeur bornée par QPROF_MAX.
+# Delta pruning (0.3) : hors échec, une capture hors promotion dont même le
+# gain maximal (valeur de la victime + marge) n'atteint pas alpha est sautée.
 # Pas de TT ici : la TT est sondée/remplie par la recherche principale.
 def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta: Int, ply: Int, qprof: Int, limite_ns: Int, tt: Array[Int], killers: Array[Int]) -> Res:
     if monotonic_ns() >= limite_ns:
@@ -177,21 +182,38 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
     let mut i = 0
     while i < n and not abandon and not coupure:
         let c = liste[i]
-        let p2 = plateau.faire(p, c)
-        let acc2 = nnue.acc_apres(r, acc, p, p2, c)
-        let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns, tt, killers)
-        noeuds = noeuds + res.noeuds
-        if res.stop:
-            abandon = true
-        else:
-            let s2 = -res.score
-            if s2 > meilleur:
-                meilleur = s2
-                meilleur_coup = c
-            if s2 > a:
-                a = s2
-            if a >= beta:
-                coupure = true
+        # Delta pruning (0.3) : hors échec, une capture (hors promotion) dont
+        # même le gain maximal — valeur de la victime + marge — ne peut pas
+        # atteindre alpha est sautée sans être recherchée. Jamais appliquée
+        # en échec (toutes les évasions doivent être examinées) ni aux
+        # promotions (y compris silencieuses, gain non borné par la victime).
+        let mut saute = false
+        if not en_chec and plateau.m_promo(c) == 0:
+            let v = plateau.m_vers(c)
+            let cible = p.cases[v]
+            let mut gain = 0
+            if cible != 0:
+                gain = val_piece(plateau.type_de(cible))
+            elif plateau.m_drapeau(c) == plateau.DR_EP():
+                gain = val_piece(plateau.T_PION())
+            if gain > 0 and stat + gain + MARGE_DELTA() < a:
+                saute = true
+        if not saute:
+            let p2 = plateau.faire(p, c)
+            let acc2 = nnue.acc_apres(r, acc, p, p2, c)
+            let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns, tt, killers)
+            noeuds = noeuds + res.noeuds
+            if res.stop:
+                abandon = true
+            else:
+                let s2 = -res.score
+                if s2 > meilleur:
+                    meilleur = s2
+                    meilleur_coup = c
+                if s2 > a:
+                    a = s2
+                if a >= beta:
+                    coupure = true
         i = i + 1
     if abandon:
         return Res(0, 0, noeuds, true, tt, killers)
