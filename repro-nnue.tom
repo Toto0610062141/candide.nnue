@@ -1,0 +1,61 @@
+# repro-nnue.tom — Mini-repro isolant la passe avant NNUE (evaluer) et la
+# mise à jour incrémentale de l'accumulateur (acc_apres), pour l'analyse du
+# codegen natif vs c11 (session tomc-perf, piste « gap ~3x dans l'eval »).
+# Outil d'analyse : hors des 5 fichiers moteur comptés par la porte 3.
+#
+# Usage (depuis la racine du projet, le réseau .nnue doit être dans le cwd) :
+#   tomc build repro-nnue.tom -o tmp/repro-nnue-c11.exe
+#   tomc build repro-nnue.tom --backend native -o tmp/repro-nnue-native.exe
+#   ./tmp/repro-nnue-c11.exe && ./tmp/repro-nnue-native.exe
+# Les sommes de contrôle doivent être IDENTIQUES sur les deux backends ;
+# seuls les temps diffèrent. Chaque partie isole une fonction chaude :
+#   1. evaluer  : n1 appels sur une position fixe (Kiwipete du projet) ;
+#   2. acc_apres: n2 appels avec les mêmes arguments (startpos, coup e2e3).
+import plateau
+import nnue
+
+def ecrire(s: String):
+    let _r = stdout_write(s)
+
+def main() -> Int:
+    match nnue.charger_reseau(nnue.chemin_reseau()):
+        Err(_):
+            ecrire("erreur : reseau illisible\n")
+            return 1
+        Ok(r):
+            match plateau.pos_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"):
+                Err(_):
+                    ecrire("erreur : FEN illisible\n")
+                    return 1
+                Ok(p):
+                    # --- Partie 1 : evaluer en boucle (position fixe) ---
+                    let acc = nnue.acc_initial(r, p)
+                    let n1 = 2000
+                    let t0 = monotonic_ns()
+                    let mut somme1 = 0
+                    let mut i = 0
+                    while i < n1:
+                        somme1 = somme1 + nnue.evaluer(r, acc, p.camp)
+                        i = i + 1
+                    let ms1 = (monotonic_ns() - t0) / 1000000
+                    ecrire(concat(concat(concat(concat("evaluer x", to_string(n1)), " : "), to_string(ms1)), concat(" ms, somme1=", to_string(somme1))))
+                    ecrire("\n")
+                    # --- Partie 2 : acc_apres en boucle (arguments fixes) ---
+                    let p0 = plateau.pos_depart()
+                    let acc0 = nnue.acc_initial(r, p0)
+                    # coup e2e3 : case 12 -> case 20, drapeau normal
+                    let code = plateau.assembler(12, 20, 0, plateau.DR_NORMAL())
+                    let p2 = plateau.faire(p0, code)
+                    let n2 = 5000
+                    let t2 = monotonic_ns()
+                    let mut somme2 = 0
+                    let mut k = 0
+                    while k < n2:
+                        let acc2 = nnue.acc_apres(r, acc0, p0, p2, code)
+                        somme2 = somme2 + acc2[0] + acc2[255] + acc2[256] + acc2[511]
+                        k = k + 1
+                    let ms2 = (monotonic_ns() - t2) / 1000000
+                    ecrire(concat(concat(concat(concat("acc_apres x", to_string(n2)), " : "), to_string(ms2)), concat(" ms, somme2=", to_string(somme2))))
+                    ecrire("\n")
+                    ecrire("repro-nnue OK\n")
+                    return 0
