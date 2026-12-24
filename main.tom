@@ -107,7 +107,8 @@ def bench_sur(r: nnue.Reseau, fen: String, nom: String, prof: Int):
             let debut = monotonic_ns()
             let limite = debut + 600000000000
             let tt0 = recherche.tt_vide()
-            let res = recherche.chercher(r, p, a, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite, tt0)
+            let k0 = recherche.killers_vide()
+            let res = recherche.chercher(r, p, a, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite, tt0, k0)
             let ms = (monotonic_ns() - debut) / 1000000
             let mut nps = 0
             if ms > 0:
@@ -125,6 +126,9 @@ def commande_bench(r: nnue.Reseau, prof: Int):
 # précédente est placé en tête de liste (favori).
 def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[String], tt0: Array[Int]) -> Array[Int]:
     let mut tt = tt0
+    # killers réinitialisés à chaque « go » (peu réutilisables d'une position
+    # à l'autre, contrairement à la TT qui persiste)
+    let mut killers = recherche.killers_vide()
     let debut = monotonic_ns()
     # position terminale (mat ou pat) : aucun coup légal, convention UCI 0000
     if array_len[Int](coups.coups_legaux(pos, false)) == 0:
@@ -179,7 +183,7 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
         if ms < 1000000:
             ms = 1000000
         limite = debut + ms
-    let mut meilleur = recherche.Res(0, 0, 0, false, tt)
+    let mut meilleur = recherche.Res(0, 0, 0, false, tt, killers)
     let mut noeuds_total = 0
     let mut prof = 1
     let mut continue2 = true
@@ -194,8 +198,9 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
                     liste[0] = liste[j]
                     liste[j] = tmp
                 j = j + 1
-        let res = recherche.chercher_liste(r, pos, acc, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite, tt, meilleur.coup, liste)
+        let res = recherche.chercher_liste(r, pos, acc, prof, -recherche.VAL_INF(), recherche.VAL_INF(), 0, limite, tt, killers, meilleur.coup, liste)
         tt = res.tt
+        killers = res.killers
         noeuds_total = noeuds_total + res.noeuds
         if res.stop:
             continue2 = false
@@ -209,7 +214,7 @@ def commande_go(r: nnue.Reseau, pos: plateau.Pos, acc: Array[Int], mots: Array[S
     if meilleur.coup == 0:
         let liste = coups.coups_legaux(pos, false)
         if array_len[Int](liste) > 0:
-            meilleur = recherche.Res(liste[0], 0, 0, false, tt)
+            meilleur = recherche.Res(liste[0], 0, 0, false, tt, killers)
     ecrire(joindre(["bestmove ", coups.coup_vers_uci(meilleur.coup), "\n"]))
     return tt
 

@@ -22,6 +22,18 @@
 #   - le hachage est un chaînage rotation-xor sur le plateau (UInt, ops non
 #     vérifiées), sans table Zobrist : déterministe, sans état, suffisant pour
 #     une TT à mappage direct dont la clé complète est revérifiée à la sonde.
+#
+# Killers (0.2-E) : deux coups calmes par ply, threadés par valeur comme la TT
+# (champ Res.killers, tableau de 2*KPLY_MAX Int). Stockés quand un coup calme
+# provoque une coupure bêta ; lus pour l'ordonnancement. Réinitialisés à chaque
+# commande « go » (contrairement à la TT, ils sont peu réutilisables d'une
+# position à l'autre).
+#
+# Ordonnancement (0.2-E) : à chaque nœud une liste unique est construite —
+# favori (coup TT ou racine), coups bruyants triés par score_coup décroissant
+# (MVV-LVA : promotions, captures valeur de victime moins agresseur, en
+# passant), killers du ply, puis calmes dans l'ordre de génération. La futilité
+# borne la boucle aux bruyants (et au favori) ; la LMR compte les calmes.
 import plateau
 import coups
 import nnue
@@ -44,12 +56,24 @@ def TAILLE_TT() -> Int:
 def LARGEUR_TT() -> Int:
     return 5
 
+def KPLY_MAX() -> Int:
+    return 128
+
+pub def killers_vide() -> Array[Int]:
+    let mut k = array_new[Int]()
+    let mut i = 0
+    while i < 2 * KPLY_MAX():
+        k = array_push[Int](k, 0)
+        i = i + 1
+    return k
+
 pub struct Res:
     coup: Int
     score: Int
     noeuds: Int
     stop: Bool
     tt: Array[Int]
+    killers: Array[Int]
 
 # --- Table de transposition ---
 pub def tt_vide() -> Array[Int]:
@@ -121,21 +145,21 @@ pub def score_coup(p: plateau.Pos, code: Int) -> Int:
 # Évaluation statique (stand-pat) puis coups bruyants (liste captures-seules
 # hors échec, liste complète en échec). Profondeur bornée par QPROF_MAX.
 # Pas de TT ici : la TT est sondée/remplie par la recherche principale.
-def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta: Int, ply: Int, qprof: Int, limite_ns: Int, tt: Array[Int]) -> Res:
+def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta: Int, ply: Int, qprof: Int, limite_ns: Int, tt: Array[Int], killers: Array[Int]) -> Res:
     if monotonic_ns() >= limite_ns:
-        return Res(0, 0, 1, true, tt)
+        return Res(0, 0, 1, true, tt, killers)
     let stat = nnue.evaluer(r, acc, p.camp)
     if qprof <= 0:
-        return Res(0, stat, 1, false, tt)
+        return Res(0, stat, 1, false, tt, killers)
     let en_chec = plateau.est_en_chec(p, p.camp)
     if not en_chec and stat >= beta:
-        return Res(0, stat, 1, false, tt)
+        return Res(0, stat, 1, false, tt, killers)
     # hors échec, la liste ne contient que les coups bruyants (captures,
     # en passant, promotions) ; en échec, tous les coups légaux (évasions).
     let liste = coups.coups_legaux(p, not en_chec)
     let n = array_len[Int](liste)
     if n == 0 and en_chec:
-        return Res(0, -VAL_MATE() + ply, 1, false, tt)
+        return Res(0, -VAL_MATE() + ply, 1, false, tt, killers)
     # Hors échec sans capture : la boucle ci-dessous ne s'exécute pas et on
     # rend le stand-pat (meilleur = stat). Limite documentée : le pat n'est
     # pas détecté à cette profondeur (il l'est par la recherche principale,
@@ -155,7 +179,7 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
         let c = liste[i]
         let p2 = plateau.faire(p, c)
         let acc2 = nnue.acc_apres(r, acc, p, p2, c)
-        let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns, tt)
+        let res = quiescence(r, p2, acc2, -beta, -a, ply + 1, qprof - 1, limite_ns, tt, killers)
         noeuds = noeuds + res.noeuds
         if res.stop:
             abandon = true
@@ -170,8 +194,8 @@ def quiescence(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], alpha: Int, beta
                 coupure = true
         i = i + 1
     if abandon:
-        return Res(0, 0, noeuds, true, tt)
-    return Res(meilleur_coup, meilleur, noeuds, false, tt)
+        return Res(0, 0, noeuds, true, tt, killers)
+    return Res(meilleur_coup, meilleur, noeuds, false, tt, killers)
 
 # Matériel non-pion du camp (hors roi) : garde-fou du null-move contre les
 # zugzwangs de finale.
@@ -198,17 +222,18 @@ def materiel_non_pion(p: plateau.Pos, coul: Int) -> Int:
 # borne basse/haute), sinon resserre la fenêtre ; le coup stocké devient le
 # favori. Stockage en sortie (hors abandon) avec drapeau exact/basse/haute
 # relatif à la fenêtre d'origine.
-pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, tt0: Array[Int], favori: Int, liste: Array[Int]) -> Res:
+pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, tt0: Array[Int], killers0: Array[Int], favori: Int, liste: Array[Int]) -> Res:
     let mut tt = tt0
+    let mut killers = killers0
     if monotonic_ns() >= limite_ns:
-        return Res(0, 0, 1, true, tt)
+        return Res(0, 0, 1, true, tt, killers)
     if p.demi >= 100:
-        return Res(0, 0, 1, false, tt)
+        return Res(0, 0, 1, false, tt, killers)
     let n = array_len[Int](liste)
     if n == 0:
         if plateau.est_en_chec(p, p.camp):
-            return Res(0, -VAL_MATE() + ply, 1, false, tt)
-        return Res(0, 0, 1, false, tt)
+            return Res(0, -VAL_MATE() + ply, 1, false, tt, killers)
+        return Res(0, 0, 1, false, tt, killers)
     # --- sonde TT ---
     let h = hachage(p)
     let idx = uint_to_int(bit_and(h, int_to_uint(TAILLE_TT() - 1)))
@@ -222,15 +247,15 @@ pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: In
         let s = score_depuis_tt(tt[base + 3], ply)
         if prof_tt >= prof:
             if drapeau == 0:
-                return Res(tt[base + 2], s, 1, false, tt)
+                return Res(tt[base + 2], s, 1, false, tt, killers)
             if drapeau == 1:
                 if s >= b:
-                    return Res(tt[base + 2], s, 1, false, tt)
+                    return Res(tt[base + 2], s, 1, false, tt, killers)
                 if s > a:
                     a = s
             else:
                 if s <= a:
-                    return Res(tt[base + 2], s, 1, false, tt)
+                    return Res(tt[base + 2], s, 1, false, tt, killers)
                 if s < b:
                     b = s
         if fav == 0:
@@ -246,63 +271,121 @@ pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: In
     if prof >= 3 and ply > 0 and not en_chec_noeud:
         if materiel_non_pion(p, p.camp) > 0:
             let pn = plateau.faire_nul(p)
-            let resn = chercher(r, pn, acc, prof - 3, -b, -b + 1, ply + 1, limite_ns, tt)
+            let resn = chercher(r, pn, acc, prof - 3, -b, -b + 1, ply + 1, limite_ns, tt, killers)
             tt = resn.tt
+            killers = resn.killers
             noeuds = noeuds + resn.noeuds
             if not resn.stop and -resn.score >= b:
-                return Res(0, -resn.score, noeuds, false, tt)
+                return Res(0, -resn.score, noeuds, false, tt, killers)
     # --- futilité (0.2) : à prof 1, hors échec, si même le stand-pat augmenté
     # de la marge n'atteint pas alpha, on ne cherche que les coups bruyants.
-    let mut nb_passes = 2
+    let mut futilite = false
     if prof == 1 and not en_chec_noeud:
         let stat = nnue.evaluer(r, acc, p.camp)
         if stat + MARGE_FUTILITE() <= a:
-            nb_passes = 1
-    # --- boucle des coups ---
+            futilite = true
+    # --- ordonnancement (0.2-E) : favori, bruyants triés MVV-LVA décroissant,
+    # killers du ply, puis calmes dans l'ordre de génération.
+    let mut k1 = 0
+    let mut k2 = 0
+    if ply < KPLY_MAX():
+        k1 = killers[2 * ply]
+        k2 = killers[2 * ply + 1]
+    let mut bruyants = array_new[Int]()
+    let mut calmes = array_new[Int]()
+    let mut vu_fav = false
+    let mut vu_k1 = false
+    let mut vu_k2 = false
+    let mut i = 0
+    while i < n:
+        let cm = liste[i]
+        if cm == fav:
+            vu_fav = true
+        elif score_coup(p, cm) > 0:
+            # insertion triée décroissante (petit tableau local, ref == 1 :
+            # les écritures se font en place, sans copie COW)
+            let sc = score_coup(p, cm)
+            let mut jj = array_len[Int](bruyants)
+            bruyants = array_push[Int](bruyants, cm)
+            while jj > 0 and score_coup(p, bruyants[jj - 1]) < sc:
+                bruyants[jj] = bruyants[jj - 1]
+                jj = jj - 1
+            bruyants[jj] = cm
+        elif cm == k1:
+            vu_k1 = true
+        elif cm == k2:
+            vu_k2 = true
+        else:
+            calmes = array_push[Int](calmes, cm)
+        i = i + 1
+    let mut ordre = array_new[Int]()
+    if vu_fav:
+        ordre = array_push[Int](ordre, fav)
+    let nb_bruyants = array_len[Int](bruyants)
+    let mut j = 0
+    while j < nb_bruyants:
+        ordre = array_push[Int](ordre, bruyants[j])
+        j = j + 1
+    if vu_k1:
+        ordre = array_push[Int](ordre, k1)
+    if vu_k2 and k2 != k1:
+        ordre = array_push[Int](ordre, k2)
+    j = 0
+    while j < array_len[Int](calmes):
+        ordre = array_push[Int](ordre, calmes[j])
+        j = j + 1
+    # futilité : la boucle s'arrête après le favori et les bruyants
+    let mut limite_i = array_len[Int](ordre)
+    if futilite:
+        limite_i = nb_bruyants
+        if vu_fav:
+            limite_i = limite_i + 1
+    # --- boucle des coups (ordre unique) ---
     let mut meilleur = -VAL_INF()
     let mut meilleur_coup = 0
     let mut abandon = false
     let mut coupure = false
     let mut calmes_vus = 0
-    let mut passe = 0
-    while passe < nb_passes and not abandon and not coupure:
-        let mut i = 0
-        while i < n and not abandon and not coupure:
-            let c = liste[i]
-            let dabord = c == fav
-            let bruyant = score_coup(p, c) > 0
-            if (passe == 0 and (bruyant or dabord)) or (passe == 1 and not bruyant and not dabord):
-                # LMR (0.2) : les coups calmes tardifs sont d'abord cherchés à
-                # profondeur réduite, puis re-cherchés à profondeur pleine s'ils
-                # dépassent alpha. Pas de vérification « donne échec » (coût) :
-                # limite documentée.
-                let mut reduction = 0
-                if passe == 1 and prof >= 3 and not en_chec_noeud and calmes_vus >= 3:
-                    reduction = 1
-                if passe == 1:
-                    calmes_vus = calmes_vus + 1
-                let p2 = plateau.faire(p, c)
-                let acc2 = nnue.acc_apres(r, acc, p, p2, c)
-                let mut res = chercher(r, p2, acc2, prof - 1 - reduction, -b, -a, ply + 1, limite_ns, tt)
-                if reduction > 0 and not res.stop and -res.score > a:
-                    res = chercher(r, p2, acc2, prof - 1, -b, -a, ply + 1, limite_ns, res.tt)
-                tt = res.tt
-                noeuds = noeuds + res.noeuds
-                if res.stop:
-                    abandon = true
-                else:
-                    let s2 = -res.score
-                    if s2 > meilleur:
-                        meilleur = s2
-                        meilleur_coup = c
-                    if s2 > a:
-                        a = s2
-                    if a >= b:
-                        coupure = true
-            i = i + 1
-        passe = passe + 1
+    let mut i2 = 0
+    while i2 < limite_i and not abandon and not coupure:
+        let c = ordre[i2]
+        let bruyant = score_coup(p, c) > 0
+        let est_fav = c == fav
+        # LMR (0.2) : les coups calmes tardifs sont d'abord cherchés à
+        # profondeur réduite, puis re-cherchés à profondeur pleine s'ils
+        # dépassent alpha. Pas de vérification « donne échec » (coût) :
+        # limite documentée.
+        let mut reduction = 0
+        if not bruyant and not est_fav and prof >= 3 and not en_chec_noeud and calmes_vus >= 3:
+            reduction = 1
+        if not bruyant and not est_fav:
+            calmes_vus = calmes_vus + 1
+        let p2 = plateau.faire(p, c)
+        let acc2 = nnue.acc_apres(r, acc, p, p2, c)
+        let mut res = chercher(r, p2, acc2, prof - 1 - reduction, -b, -a, ply + 1, limite_ns, tt, killers)
+        if reduction > 0 and not res.stop and -res.score > a:
+            res = chercher(r, p2, acc2, prof - 1, -b, -a, ply + 1, limite_ns, res.tt, res.killers)
+        tt = res.tt
+        killers = res.killers
+        noeuds = noeuds + res.noeuds
+        if res.stop:
+            abandon = true
+        else:
+            let s2 = -res.score
+            if s2 > meilleur:
+                meilleur = s2
+                meilleur_coup = c
+            if s2 > a:
+                a = s2
+            if a >= b:
+                coupure = true
+                # killer (0.2-E) : un coup calme qui coupe devient killer du ply
+                if not bruyant and not est_fav and ply < KPLY_MAX() and k1 != c:
+                    killers[2 * ply + 1] = k1
+                    killers[2 * ply] = c
+        i2 = i2 + 1
     if abandon:
-        return Res(0, 0, noeuds, true, tt)
+        return Res(0, 0, noeuds, true, tt, killers)
     # --- stockage TT (fenêtre d'origine alpha/beta) ---
     let mut drapeau = 0
     if meilleur <= alpha:
@@ -315,12 +398,12 @@ pub def chercher_liste(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: In
     tt2[base + 2] = meilleur_coup
     tt2[base + 3] = score_pour_tt(meilleur, ply)
     tt2[base + 4] = prof * LARGEUR_TT() + drapeau
-    return Res(meilleur_coup, meilleur, noeuds, false, tt2)
+    return Res(meilleur_coup, meilleur, noeuds, false, tt2, killers)
 
-pub def chercher(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, tt: Array[Int]) -> Res:
+pub def chercher(r: nnue.Reseau, p: plateau.Pos, acc: Array[Int], prof: Int, alpha: Int, beta: Int, ply: Int, limite_ns: Int, tt: Array[Int], killers: Array[Int]) -> Res:
     if prof <= 0:
-        return quiescence(r, p, acc, alpha, beta, ply, QPROF_MAX(), limite_ns, tt)
+        return quiescence(r, p, acc, alpha, beta, ply, QPROF_MAX(), limite_ns, tt, killers)
     # le tableau est lié à un let nommé : passé en temporaire d'argument il
     # fuiterait (les temporaires ne sont jamais libérés en TOM)
     let liste = coups.coups_legaux(p, false)
-    return chercher_liste(r, p, acc, prof, alpha, beta, ply, limite_ns, tt, 0, liste)
+    return chercher_liste(r, p, acc, prof, alpha, beta, ply, limite_ns, tt, killers, 0, liste)
