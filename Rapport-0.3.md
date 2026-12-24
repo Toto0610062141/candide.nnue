@@ -37,8 +37,25 @@ filtrée officielle ; budget 2 000).
 
 ## Porte 5 — match de validation 0.3 vs 0.2
 
-_EN ATTENTE d'une fenêtre machine libre (session compilo active sur les mêmes
-2 cœurs) : 40 parties à 200 ms/coup, arbitre python-chess, PGN._
+40 parties à 200 ms/coup, couleurs alternées, arbitre python-chess, PGN relu
+(0 coup illégal) : `match-03-02.pgn`.
+
+| Moteur | V | N | D | Score | Plies moyens |
+|---|---|---|---|---|---|
+| **0.3 (A)** | **14** | **21** | **5** | **24,5/40** | 96,3 |
+| 0.2 (B) | 5 | 21 | 14 | 15,5/40 | 96,3 |
+
+A blanc : 5V/13N/2D ; A noir : 9V/8N/3D. 19 mats, 21 nulles (répétition).
+
+**Contraste avec la 0.2** : contrairement au quasi-égalité 0.2 vs 0.1
+(19,5/40), le chantier quiescence **se convertit en force** — 24,5/40 contre la
+version précédente. Cohérent avec le diagnostic : la quiescence était le goulot
+sur positions tactiques, et delta pruning + MVV-LVA y améliorent la précision
+d'évaluation là où ça compte. Benchs appariés à l'appui (nps comparables,
+~4 100-5 400 des deux côtés) : le bench 3 Kiwipete passe de 9 508-9 616 ms
+(0.2) à 596-676 ms (0.3), soit **~×14 plus rapide à profondeur fixe** — à
+cadence égale, la 0.3 atteint des profondeurs effectives supérieures sur les
+positions tactiques.
 
 ## Validation backend natif (chantier compilo, session tomc-perf dédiée)
 
@@ -62,17 +79,28 @@ donné lieu à **deux bugs distincts** :
      TOM retournant `Result[String, ParseError]` puis `unwrap_or_result` ;
    - **crash** : `string_from_bytes` passé par une identité `id()` puis
      `unwrap_or_result`.
-   - Hypothèse transmise à la session compilo (en cours de root-cause) : le
-     codegen natif de l'appel au builtin runtime C `string_from_bytes` lit mal
-     la struct `Result[String, ParseError]` retournée par l'ABI C (pointeur /
-     longueur / refcount garbage) — cohérent avec les observations débogueur
-     (malloc géant → OOM sous débogueur, crash silencieux sinon) et avec les
-     contrôles (littéraux immortels stables, `match` qui emprunte stable,
-     `unwrap_or_result` qui retain/release le payload → corruption du tas).
+   - Hypothèse initiale (struct Result mal lue à la sortie de l'appel C) :
+     **infirmée par la root-cause réelle**, trouvée par la session compilo dans
+     `compiler/ir/ir.c` (émetteur IR commun, pas nativegen.c) : après tout appel
+     `@builtin.*`, l'IR libérait tous les arguments, or les ops 0.6 `tom_op_*`
+     transfèrent le retain de l'argument au résultat emprunté (discipline c11,
+     pas de release appelant) → solde nul → résultat d'`unwrap_or_result` sans
+     propriétaire → `cur` pendouille → écriture dans le tas libéré à l'itération
+     suivante. Ops concernées : unwrap_or_option/result (arg0 + arg1 défaut),
+     filter_option, map_result/flat_map_result (branche Err), map_error_result
+     (branche Ok).
 
-État au 24 déc. 2026 au soir : investigation en cours côté compilo (prioritaire
-sur leur chantier perf « forwarding », mis en pause). Le moteur reste mesuré en
-backend C11 tant que ce bug n'est pas corrigé.
+**Résolution** : correctif `4cff565` (branche `perf/appels`, `ir.c` uniquement :
+`ir_op_borrows_arg0` + omission du release post-appel pour ces ops), poussé le
+24 déc. 2026. **Validation de bout en bout faite ici** (worktree détaché isolé,
+tomc rebuildé) : mini13 5/5 crash → 10/10 stable ; repro decouper ×200 0/12 →
+12/12 stable avec sortie complète ; **moteur complet natif** : evals 5/5 stable
+avec scores exacts `42 -240 204 152 -57 128`, perft 4 5/5 stable = 197 281,
+verif 3/3 écart 0, go depth 4 et movetime stables — plus aucun 0xC0000374.
+Les portes 1-2 passent donc aussi en backend natif. À noter pour le chantier
+perf : le natif corrigé reste ~3× plus lent que le c11 sur bench 3
+(1 285-1 924 n/s vs 4 169-4 822 n/s) — la perf native reste à travailler
+(chantier « forwarding » en pause en attendant le feu vert).
 
 ## Limites documentées
 

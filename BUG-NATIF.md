@@ -104,3 +104,19 @@ contrôles (littéraux de chaîne immortels stables, `match` qui emprunte sans
 retain/release stable, `unwrap_or_result` qui retain/release le payload →
 corruption du tas). Le backend C11 reste la référence pour toutes les mesures
 tant que ce bug n'est pas corrigé.
+
+**Résolution (24 déc. 2026, soir)** : root-cause trouvée par la session compilo
+dans `compiler/ir/ir.c` (émetteur IR commun, pas nativegen.c) — après tout appel
+`@builtin.*`, l'IR libérait les arguments alors que les ops 0.6 `tom_op_*`
+transfèrent le retain de l'argument au résultat emprunté (discipline c11) ;
+ops concernées : unwrap_or_option/result (arg0 + arg1), filter_option,
+map_result/flat_map_result (Err), map_error_result (Ok). Correctif `4cff565`
+(branche `perf/appels`, `ir.c` uniquement). **Validation de bout en bout sur le
+moteur** (worktree détaché isolé, tomc rebuildé) : repro decouper ×200 12/12
+stable ; moteur natif complet stable ×5 runs avec portes exactes (evals
+42/-240/204/152/-57/128, perft 4 = 197 281, verif écart 0, go depth 4 et
+movetime stables) — plus aucun 0xC0000374. **Le backend natif est désormais
+utilisable sur ce moteur** ; il reste ~3× plus lent que le c11 (bench 3 :
+1 285-1 924 n/s vs 4 169-4 822 n/s), la perf native reste le chantier ouvert.
+L'hypothèse « struct Result mal lue à la sortie de l'appel C » ci-dessus est
+infirmée par cette root-cause.
