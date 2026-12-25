@@ -13,7 +13,7 @@ import nnue
 import recherche
 
 def NOM_MOTEUR() -> String:
-    return "Candide-NNUE 0.4"
+    return "Candide-NNUE 0.5"
 
 def ecrire(s: String):
     let _r = stdout_write(s)

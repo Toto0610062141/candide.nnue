@@ -45,13 +45,13 @@ pub def VAL_INF() -> Int:
     return 1000000
 
 def QPROF_MAX() -> Int:
-    return 6
+    return 4
 
 def MARGE_FUTILITE() -> Int:
     return 250
 
 def MARGE_DELTA() -> Int:
-    return 200
+    return 100
 
 def TAILLE_TT() -> Int:
     return 2048
