@@ -1,0 +1,440 @@
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "1"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 Na5 4. Nxe5 a6 5. Be2 b6 6. d4 Nb7 7. O-O a5 8. Nc3 a4 9. Nf3 a3 10. Bg5 Ne7 11. b4 Nd6 12. Rc1 Bb7 13. d5 Ndc8 14. Nb5 Ba6 15. Re1 Bxb5 16. Bxb5 f6 17. Be3 Ng6 18. Qd4 Bxb4 19. Qxb4 Nge7 20. e5 f5 21. d6 Ng6 22. dxc7 Nxe5 23. Nxe5 Qxc7 24. Bg5 f4 25. Bxd7+ Qxd7 26. Nxd7+ Kxd7 27. h4 f3 28. g3 Kc7 29. Bf4+ Kc6 30. Re6+ Kb7 31. Qd4 b5 32. Qd7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "2"]
+[White "B"]
+[Black "A"]
+[Result "1/2-1/2"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. Nc3 Nd4 5. Nxd4 exd4 6. Qe2 dxc3 7. dxc3 Ng8 8. Bd2 c6 9. O-O-O cxb5 10. a3 a6 11. b4 Qc7 12. Be1 Qc6 13. Kb2 Be7 14. Rd2 d6 15. Kb3 Nf6 16. Rd4 Be6+ 17. Kb2 Nd7 18. Bd2 Nb6 19. Rg1 g6 20. Rb1 Bf6 21. Rd1 Bxd4 22. cxd4 Na4+ 23. Ka1 Rf8 24. Rc1 Rc8 25. Kb1 Nb6 26. Ka1 Kd7 27. Kb1 Rh8 28. Bg5 h5 29. h3 Rhe8 30. Re1 Na4 31. Qd3 Nb6 32. Ka1 Na4 33. Kb1 Nb6 34. Qxb5 axb5 35. Re2 Qxc2+ 36. Rxc2 Rxc2 37. Kxc2 Rc8+ 38. Kb1 Nc4 39. Kc1 Ne5+ 40. Kb1 Nc4 41. d5 Nxa3+ 42. Ka2 Bxd5+ 43. exd5 Ra8 44. Ka1 f5 45. Kb2 Nc4+ 46. Kc3 Ra3+ 47. Kc2 Nb6 48. Kb1 Ra6 49. Kc1 Ra4 50. Kd1 Ra6 51. Kc2 Ra3 52. Kb2 Nc4+ 53. Kb1 Ra4 54. Kc1 Ra1+ 55. Kc2 b6 56. Kc3 Ra3+ 57. Kc2 Ra2+ 58. Kb1 Ra4 59. Kc2 Ra2+ 60. Kb1 Ra4 61. Kc2 1/2-1/2
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "3"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 a6 4. d4 exd4 5. O-O d3 6. cxd3 Na7 7. Nc3 Nc6 8. d4 Bb4 9. Ng5 d5 10. Bxd5 Bxc3 11. bxc3 Nxd4 12. Bxf7+ Kd7 13. Qxd4+ Kc6 14. Qxd8 a5 15. Be3 b6 16. Qd5# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "4"]
+[White "B"]
+[Black "A"]
+[Result "1/2-1/2"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Nc3 Nxe4 5. Nxe4 d5 6. Nxe5 Nxe5 7. Bxd5 Qxd5 8. f3 Nc6 9. Ke2 f5 10. Ng5 Be7 11. d3 Bxg5 12. Bxg5 O-O 13. c3 f4 14. Qb3 Qxb3 15. axb3 h6 16. Bxh6 gxh6 17. Rab1 Bd7 18. Rbe1 Kf7 19. Ref1 Rg8 20. Rf2 Be6 21. Re1 Rad8 22. Ref1 Ne5 23. Rd1 Bxb3 24. Rg1 Rxd3 25. Rb1 Rdd8 26. Kf1 Bc4+ 27. Ke1 Nd3+ 28. Kd1 Nxf2+ 29. Kc1 Rd1+ 30. Kc2 Bd3+ 31. Kb3 Be2 32. Rxd1 Bxd1+ 33. Kb4 Rg5 34. b3 Kg7 35. g3 a5+ 36. Ka3 Kf7 37. gxf4 Rg6 38. h4 Nh1 39. Ka2 Rg8 40. Kb1 Rc8 41. Ka2 Rd8 42. Kb2 a4 43. bxa4 b5 44. axb5 Bxf3 45. Ka1 Kf6 46. Kb1 Be4+ 47. Kc1 Bf5 48. Kb2 h5 49. Ka3 Nf2 50. Kb3 Ng4 51. Ka2 Nh2 52. Kb3 Bg4 53. Ka2 Bf5 54. Ka3 Be6 55. Kb4 Nf1 56. c4 Kf5 57. Kc3 Kg4 58. Kc2 Bf5+ 59. Kb3 Nh2 60. Ka3 Be4 61. Kb3 Bg2 62. Kb2 Rd6 63. Kb1 Be4+ 64. Kc1 Bg6 65. Kb2 Rd8 66. Ka3 Be4 67. Ka2 Bc2 68. Kb2 Bd1 69. Kb1 Bb3 70. c5 Rd1+ 71. Kb2 Bd5 72. Kc2 Rf1 73. Kd2 Bf7 74. Kc2 Bg6+ 75. Kb3 Bf7+ 76. Kb2 Rf2+ 77. Ka1 Rf1+ 78. Kb2 Rf2+ 79. Ka1 Rf1+ 1/2-1/2
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "5"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Bb5+ Nd7 5. Nxd4 e5 6. Nf5 a6 7. Bc4 b5 8. Bd5 a5 9. Bxa8 Ndf6 10. Ne3 a4 11. O-O a3 12. Nxa3 b4 13. Bc6+ Ke7 14. Nb5 Nh6 15. Bd5 Ne8 16. Bb3 Kd7 17. Qd5 g6 18. Bd2 f5 19. Qe6+ Kc6 20. Qc4+ Kb6 21. a4 bxa3 22. Nxa3 f4 23. Nd5+ Ka7 24. Nb5+ Kb8 25. Qd3 Ng8 26. Rab1 g5 27. h4 gxh4 28. Qc4 h3 29. c3 hxg2 30. Bxf4 gxf1=Q+ 31. Kxf1 exf4 32. Ke1 h6 33. Qc6 f3 34. Kd2 h5 35. Nd4 h4 36. Ba4 Qg5+ 37. Kc2 Qh6 38. Qxe8 Bg7 39. Nc6+ Kb7 40. Qf7+ Ka6 41. Qa7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "6"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bg5 e6 7. Bc4 b5 8. Bxf6 Qxf6 9. Nxe6 fxe6 10. Nxb5 axb5 11. Bxb5+ Bd7 12. Bxd7+ Nxd7 13. Qe2 Qe5 14. Kd2 Be7 15. Qc4 O-O 16. Raf1 Bg5+ 17. Kd1 Kh8 18. Rhg1 Qxb2 19. Qxe6 Qc1+ 20. Ke2 Qd2# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "7"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 c5 2. Nc3 Nc6 3. Nf3 Nb8 4. d4 cxd4 5. Nxd4 b6 6. Bf4 Nc6 7. Nxc6 dxc6 8. Qf3 b5 9. e5 g5 10. Qxc6+ Bd7 11. Bxb5 gxf4 12. Rd1 Rc8 13. Qxd7+ Qxd7 14. Bxd7+ Kd8 15. Bxc8+ Kxc8 16. O-O f3 17. Rd3 fxg2 18. Rfd1 a6 19. Kxg2 Kb7 20. Rd8 a5 21. Rxf8 a4 22. Rd7+ Ka6 23. Ra8+ Kb6 24. Kh3 a3 25. bxa3 Kc5 26. Rc8+ Kb6 27. Na4+ Ka6 28. Nc5+ Ka5 29. Rb7 e6 30. Ra8# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "8"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 c5 2. Nc3 Nc6 3. Rb1 e6 4. Ra1 d5 5. Qe2 Nd4 6. Qd3 a6 7. exd5 exd5 8. Be2 Bf5 9. Qxf5 Nxf5 10. Rb1 Bd6 11. Nxd5 Kf8 12. c4 Nd4 13. a3 Nxe2 14. Kxe2 Qe8+ 15. Kf1 Qe4 16. Ra1 Qxc4+ 17. Ke1 Qxd5 18. Kf1 Nf6 19. Rb1 Bxh2 20. Ra1 g5 21. Nf3 Qd3+ 22. Ke1 Re8+ 23. Kd1 Qb3# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "9"]
+[White "A"]
+[Black "B"]
+[Result "1/2-1/2"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 e6 2. d4 d5 3. Bd3 dxe4 4. Bxe4 a6 5. Bf3 c5 6. Ne2 cxd4 7. Nxd4 e5 8. Nb3 Qxd1+ 9. Kxd1 a5 10. Nc3 a4 11. Nd2 a3 12. bxa3 h5 13. Rb1 Bc5 14. Bxb7 Bxb7 15. Rxb7 Bxf2 16. Nc4 Bh4 17. Nb6 Rxa3 18. Bxa3 Bg5 19. Rxb8+ Bd8 20. Kc1 g5 21. Rxd8+ Kxd8 22. Nbd5 e4 23. Nb4 e3 24. Re1 e2 25. Rxe2 Nf6 26. Re1 Kd7 27. Bb2 h4 28. Nb5 h3 29. Rd1+ Ke6 30. Rd6+ Kf5 31. Rxf6+ Ke4 32. Nd6+ Ke3 33. Nd5+ Ke2 34. Nc3+ Ke1 35. g4 Rg8 36. Nxf7 Rh8 37. Rf3 Rg8 38. Ne5 Rd8 39. Re3+ Kf1 40. Rf3+ Ke1 41. Re3+ Kf1 42. Rf3+ 1/2-1/2
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "10"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 e6 2. d4 d5 3. Nd2 c5 4. exd5 exd5 5. Qe2+ Be7 6. dxc5 Nf6 7. Rb1 O-O 8. Nb3 Re8 9. Ra1 Bxc5 10. Qxe8+ Qxe8+ 11. Ne2 Bb6 12. Bg5 Ne4 13. Rd1 Bxf2# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "11"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 c6 2. d4 d5 3. Bd3 dxe4 4. Bxe4 c5 5. Nf3 f5 6. Bd3 cxd4 7. Nxd4 f4 8. Bb5+ Nd7 9. Bxf4 Nf6 10. Nf3 Ng8 11. Nc3 e6 12. O-O h5 13. Re1 a5 14. Rxe6+ Be7 15. h3 h4 16. Nd5 a4 17. Re4 b6 18. c4 a3 19. b4 g6 20. Ng5 Ra7 21. Qf3 Rb7 22. Rae1 Rb8 23. Bxb8 Ba6 24. Qf7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "12"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 c6 2. d4 d5 3. Nd2 dxe4 4. Nxe4 Nf6 5. Nxf6+ exf6 6. Nf3 Bd6 7. Bd3 Bg4 8. Bd2 Qe7+ 9. Kf1 Nd7 10. Rc1 O-O-O 11. Kg1 Rhe8 12. Bxh7 g6 13. Ra1 f5 14. Rb1 Nf6 15. Bxg6 fxg6 16. Kf1 f4 17. Rc1 g5 18. Rb1 Bc7 19. c3 Bf5 20. Nxg5 Bxb1 21. Qa4 Bd3+ 22. Kg1 Nd5 23. Nf3 Qe4 24. Bxf4 Qxf4 25. Qb3 Qc1+ 26. Qd1 Qxd1+ 27. Ne1 Rxe1# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "13"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qe6+ 4. Be2 Qd7 5. d4 Nf6 6. Nf3 h6 7. Ne5 Qf5 8. O-O Qh7 9. Bd3 g6 10. Re1 Nh5 11. Nd5 c5 12. Nc7+ Kd8 13. Nxa8 cxd4 14. Bxg6 fxg6 15. Qxd4+ Nd7 16. Qd5 b6 17. Be3 Ng7 18. Nf7+ Ke8 19. Nc7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "14"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qe6+ 4. Be2 Nf6 5. Rb1 Nc6 6. Ra1 Nd4 7. Kf1 Nxe2 8. Ngxe2 Qc6 9. d4 e6 10. Bg5 Bd7 11. Bxf6 gxf6 12. Kg1 O-O-O 13. f3 Qb6 14. Qc1 e5 15. Rb1 exd4 16. Nd5 Qd6 17. Nxc7 Qxc7 18. Ra1 Bb5 19. Qd2 Rg8 20. Nxd4 Bc5 21. Kf2 Bxd4+ 22. Qxd4 Rxd4 23. Ke3 Qe5+ 24. Kf2 Rd2+ 25. Kg1 Rdxg2# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "15"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 Nf6 2. e5 Nd5 3. d4 Nb6 4. c4 a5 5. Nc3 a4 6. c5 d6 7. cxb6 dxe5 8. dxe5 Qxd1+ 9. Nxd1 cxb6 10. Bb5+ Bd7 11. Bxd7+ Kxd7 12. Nf3 Kc7 13. Be3 b5 14. Rc1+ Kd7 15. Ke2 Kd8 16. Nc3 a3 17. bxa3 Rxa3 18. Rhd1+ Nd7 19. Nxb5 Rxe3+ 20. fxe3 h6 21. e6 fxe6 22. Rd2 e5 23. Nxe5 h5 24. g3 h4 25. g4 h3 26. Rd3 b6 27. Rd4 e6 28. Rxd7+ Ke8 29. Rc8# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "16"]
+[White "B"]
+[Black "A"]
+[Result "1/2-1/2"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 Nf6 2. e5 Nd5 3. Na3 d6 4. Nf3 dxe5 5. Nxe5 c6 6. Bc4 e6 7. Qe2 b5 8. Bxd5 Qxd5 9. Kd1 Qxg2 10. Qe1 f6 11. Rg1 Qd5 12. Nxb5 cxb5 13. f4 fxe5 14. Qxe5 Qxe5 15. fxe5 Nc6 16. Rg5 Ne7 17. a3 Bb7 18. Ra2 Rd8 19. Ke1 h6 20. a4 hxg5 21. axb5 Kf7 22. Ra1 Rb8 23. Rxa7 Rxh2 24. b3 Rh1+ 25. Ke2 Rh2+ 26. Kd3 Rd8+ 27. Kc3 Rh3+ 28. Kb2 g4 29. d3 Kg8 30. Kb1 Nd5 31. Bb2 Rh1+ 32. Ka2 Nb4+ 33. Ka3 Na6+ 34. Ka2 Nb4+ 35. Ka3 Nxd3+ 36. Ka2 Nb4+ 37. Ka3 Na6+ 38. Ka2 Nb4+ 39. Ka3 Na6+ 40. Ka2 1/2-1/2
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "17"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 d6 2. d4 Nf6 3. Nc3 d5 4. exd5 Nxd5 5. Nxd5 Qxd5 6. c4 Qe6+ 7. Be2 Qd7 8. Nf3 h6 9. Ne5 Qxd4 10. Qxd4 h5 11. Qd5 e6 12. Qb5+ c6 13. Nxf7 cxb5 14. Nxh8 bxc4 15. Bxh5+ g6 16. Bxg6+ Kd7 17. O-O b5 18. Rd1+ Kc6 19. Be4+ Kc5 20. Bxa8 Nd7 21. Be3+ Kb4 22. Rac1 Ka5 23. Bd4 Ka6 24. Ng6 e5 25. Be3 c3 26. b3 b4 27. Be4 Ka5 28. Rd5+ Ka6 29. Bd3+ Kb7 30. Rb5+ Ka6 31. Rxb4+ Ka5 32. Ra4# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "18"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 d6 2. d4 Nf6 3. Qe2 e5 4. Nf3 exd4 5. Bf4 c5 6. Nbd2 Be7 7. O-O-O Nc6 8. Re1 O-O 9. Nc4 b5 10. Nxd6 Be6 11. e5 Nd5 12. Qxb5 Qc7 13. Nxf7 Rxf7 14. Rd1 Nxf4 15. Kb1 d3 16. Bxd3 Nxd3 17. cxd3 Rb8 18. Qxb8+ Qxb8 19. Ka1 Qb5 20. a3 c4 21. dxc4 Qa5 22. Rde1 Bxa3 23. bxa3 Qxa3+ 24. Kb1 Bf5+ 25. Re4 Bxe4# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "19"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 d5 2. c4 e6 3. Nc3 dxc4 4. e3 e5 5. Bxc4 exd4 6. exd4 a6 7. Qh5 Qe7+ 8. Nge2 Qf6 9. Bg5 Qf5 10. O-O b6 11. Ng3 Qg6 12. Rfe1+ Qe4 13. Qxf7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "20"]
+[White "B"]
+[Black "A"]
+[Result "1/2-1/2"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 d5 2. c4 e6 3. cxd5 exd5 4. Nc3 Nf6 5. Qc2 c6 6. Be3 Bd6 7. Rb1 Ng4 8. Rc1 Nxe3 9. fxe3 O-O 10. Ra1 Re8 11. Rb1 Rxe3 12. Ra1 Qh4+ 13. Kd1 Qxd4+ 14. Kc1 Na6 15. Kb1 Qf6 16. Nh3 Nb4 17. Qb3 Bxh3 18. Nxd5 Nxd5 19. Qxb7 Rf8 20. gxh3 Re6 21. a3 Be7 22. Qxa7 Re8 23. b4 g6 24. Rg1 Bf8 25. Ka2 Kh8 26. Rc1 Kg7 27. Rd1 Nf4 28. Rd7 Nd5 29. Kb1 Kg8 30. Kc2 Qf5+ 31. Kc1 Qf4+ 32. Kb1 Qe4+ 33. Ka1 Qe5+ 34. Kb1 Qe4+ 35. Ka1 Qe5+ 36. Kb1 1/2-1/2
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "21"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 d5 2. c4 c6 3. Nf3 dxc4 4. e4 c5 5. d5 a6 6. Bxc4 b6 7. O-O b5 8. Be2 b4 9. a3 f5 10. axb4 fxe4 11. Ne5 cxb4 12. Qa4+ Nd7 13. Bd2 a5 14. Bb5 e3 15. Bxe3 g6 16. Nc6 Nb8 17. Nxd8+ Kxd8 18. Bb6# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "22"]
+[White "B"]
+[Black "A"]
+[Result "1/2-1/2"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 d5 2. c4 c6 3. Nd2 Nf6 4. cxd5 cxd5 5. Qb3 Nc6 6. Rb1 Nxd4 7. Qd3 e5 8. a3 Ne6 9. Ra1 Be7 10. Ngf3 e4 11. Qb5+ Bd7 12. Qxb7 exf3 13. exf3 O-O 14. g4 Bd6 15. Bg2 Bf4 16. O-O h6 17. Rd1 Ba4 18. Nb3 Bxc1 19. Nxc1 Bxd1 20. Qb5 Bc2 21. h3 Bh7 22. h4 d4 23. Rb1 a5 24. Ra1 h5 25. gxh5 Rc8 26. Rb1 Qc7 27. Ra1 Qa7 28. Nd3 Bxd3 29. Qxd3 Kh8 30. Rb1 Rce8 31. Rc1 Qb8 32. Qxd4 Rg8 33. Qd2 a4 34. Re1 Qc8 35. Rd1 Qa8 36. Re1 Qc8 37. Rxe6 Qxe6 38. Qf4 Qe1+ 39. Kh2 Nh7 40. Qxa4 Qe5+ 41. Kg1 Qe1+ 42. Kh2 Qe5+ 43. Kg1 Qe1+ 1/2-1/2
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "23"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 d5 2. c4 dxc4 3. Nf3 Nc6 4. e3 b5 5. a4 bxa4 6. d5 Nb8 7. Qxa4+ c6 8. dxc6 g5 9. c7+ Nd7 10. cxd8=Q+ Kxd8 11. Bxc4 g4 12. Ng5 f5 13. O-O Nb8 14. Nf7+ Kc7 15. Qa5+ Kc6 16. Bb5+ Kc5 17. Bd7+ Kc4 18. Qb5# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "24"]
+[White "B"]
+[Black "A"]
+[Result "1/2-1/2"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 d5 2. c4 dxc4 3. Nc3 e5 4. dxe5 Qxd1+ 5. Kxd1 Nc6 6. Bf4 Bb4 7. Rb1 Bf5 8. Rc1 O-O-O+ 9. Ke1 Nge7 10. Nh3 Nd5 11. a3 Bxh3 12. gxh3 Bxc3+ 13. Rxc3 Nxf4 14. Rxc4 Ne6 15. Rxc6 bxc6 16. Bg2 Nd4 17. e4 c5 18. Kd1 Nf3+ 19. Kc2 Nd4+ 20. Kb1 Ne6 21. Bf1 Rd1+ 22. Ka2 Rxf1 23. Rxf1 Rd8 24. Rh1 Rd2 25. Rg1 Rxf2 26. Rh1 c4 27. Rg1 c3 28. Rb1 a6 29. Rc1 Rxb2+ 30. Ka1 Rxh2 31. Rxc3 g6 32. Re3 Rh1+ 33. Ka2 Rh2+ 34. Ka1 Rh1+ 35. Ka2 Rh2+ 1/2-1/2
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "25"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 Nf6 2. c4 e6 3. Nf3 Ng8 4. e4 a6 5. Nc3 Nc6 6. d5 Nce7 7. Be2 exd5 8. cxd5 c6 9. O-O cxd5 10. Bf4 dxe4 11. Nxe4 Nf5 12. Re1 a5 13. g4 a4 14. gxf5 a3 15. Qb3 axb2 16. Qxb2 d6 17. Bb5+ Bd7 18. Nxd6# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "26"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 Nf6 2. c4 e6 3. Nf3 d5 4. cxd5 exd5 5. Nc3 c6 6. Rg1 Bd6 7. Bg5 h6 8. Bxf6 Qxf6 9. Rb1 Bf5 10. Rc1 Nd7 11. Ra1 O-O 12. Rc1 Qe7 13. Qb3 Nf6 14. Rd1 Rfe8 15. Rc1 a5 16. Rd1 a4 17. Nxd5 cxd5 18. Qb5 Rac8 19. a3 Kh8 20. e3 Bc2 21. Rc1 g5 22. Qb6 g4 23. Rxc2 Rxc2 24. Kd1 Rxf2 25. Kc1 Qxe3+ 26. Kb1 Qe4+ 27. Ka1 gxf3 28. g4 Qe1+ 29. Ka2 Qe6 30. Bh3 Qc8 31. Ra1 Qc4+ 32. Kb1 Re1# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "27"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 a6 5. e5 a5 6. exf6 Bxf6 7. Be3 e5 8. dxe5 Bg7 9. Nf3 Nc6 10. Qd2 Nxe5 11. Nxe5 Bxe5 12. Nd5 Bxb2 13. Qxb2 Rf8 14. Qe5+ Qe7 15. Qxe7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "28"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. Rb1 d5 5. e4 dxe4 6. b4 O-O 7. Bf4 a5 8. bxa5 c5 9. Bxb8 Rxb8 10. dxc5 Qxa5 11. Rb3 Rd8 12. Qe2 Bf5 13. Qb2 Qxc5 14. Rxb7 Rxb7 15. Qxb7 e3 16. f4 Qa3 17. Ke2 Qxc3 18. Qxe7 Qxc4+ 19. Kxe3 Ng4+ 20. Kf3 Qxf1+ 21. Kg3 Qf2+ 22. Kh3 Nf6+ 23. g4 Bxg4# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "29"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 Nf6 2. c4 c5 3. d5 Ne4 4. Qc2 Nd6 5. e4 e5 6. f4 exf4 7. Bxf4 a5 8. Nf3 Na6 9. Nc3 Nxe4 10. Qxe4+ Qe7 11. Qxe7+ Kxe7 12. d6+ Ke8 13. O-O-O Nb4 14. Re1+ Kd8 15. Kd1 Nc6 16. Bg3 a4 17. Bd3 Nd4 18. Nxd4 cxd4 19. Nb5 a3 20. bxa3 b6 21. Rhf1 f6 22. Re2 Ra4 23. Rf5 Ra5 24. Rd5 Ra8 25. Rxd4 g6 26. c5 bxc5 27. Rde4 c4 28. Re8# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "30"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 Nf6 2. c4 c5 3. d5 b5 4. cxb5 a6 5. Nc3 axb5 6. Qb3 b4 7. Bd2 bxc3 8. Bxc3 c4 9. Qxc4 Ba6 10. Qb3 Ne4 11. Bxg7 Bxg7 12. g3 Qa5+ 13. Kd1 Qd2# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "31"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 f5 2. g3 Nf6 3. c4 Ng4 4. e4 Nf6 5. exf5 a5 6. Nc3 b6 7. Nf3 a4 8. d5 d6 9. Nd4 a3 10. bxa3 h5 11. Ne6 Qd7 12. Bh3 Nxd5 13. Nxd5 Ra7 14. Rb1 Ba6 15. Rb4 Bxc4 16. Rxc4 Nc6 17. Rf1 Rb7 18. Nc3 Qxe6+ 19. fxe6 Ne5 20. Qa4+ Nd7 21. Qxd7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "32"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. d4 f5 2. g3 Nf6 3. Nc3 d5 4. Rb1 e6 5. Ra1 c5 6. Bf4 cxd4 7. Qxd4 Nc6 8. Nxd5 Nxd4 9. Nxf6+ gxf6 10. Rb1 Nxc2# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "33"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. c4 e5 2. Nc3 Nf6 3. Nf3 Ng4 4. h3 Nxf2 5. Kxf2 a5 6. e3 c5 7. Qc2 d6 8. Rb1 Nc6 9. Rg1 Be6 10. b3 Nb8 11. Bb2 f6 12. Qd3 Bf7 13. Be2 a4 14. bxa4 Bg6 15. e4 b6 16. Qd5 Nd7 17. Nh4 Bf7 18. Qb7 Be6 19. g3 Bxh3 20. Nd5 Rxa4 21. Bc3 g6 22. Rh1 Rxa2 23. Rxh3 f5 24. Nf3 b5 25. Qxb5 fxe4 26. Nh4 Qg5 27. Nc7+ Ke7 28. Nd5+ Ke6 29. Nc7+ Kf6 30. Qxd7 Ra7 31. Ne8# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "34"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. c4 e5 2. Nc3 Nf6 3. Qc2 d5 4. cxd5 Nxd5 5. Nxd5 Qxd5 6. a3 Qc6 7. Qxc6+ Nxc6 8. Kd1 Nd4 9. e3 Nb3 10. Rb1 Be6 11. Kc2 O-O-O 12. Be2 e4 13. f4 a5 14. g4 a4 15. Nh3 Bd5 16. Rd1 f6 17. Re1 Na5 18. Rd1 Bb3+ 19. Kc3 Kb8 20. Re1 Bc5 21. Ra1 b6 22. Rb1 h5 23. gxh5 f5 24. Ra1 g6 25. Rg1 gxh5 26. Rg5 Rd5 27. Ba6 Be7 28. Rg6 Rhd8 29. Ng5 Rd3+ 30. Bxd3 Rxd3# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "35"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. c4 c5 2. Nf3 Nf6 3. Nc3 Nh5 4. d4 cxd4 5. Nxd4 Nf6 6. e4 Ng8 7. Bf4 Nc6 8. Ndb5 b6 9. Bc7 Nf6 10. Bxd8 Nxd8 11. Nc7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "36"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. c4 c5 2. Nf3 Nf6 3. Qa4 e6 4. Nc3 Nc6 5. Rb1 d5 6. cxd5 exd5 7. e3 d4 8. Nb5 a6 9. Ra1 Bd7 10. exd4 axb5 11. Qxb5 Nxd4 12. Qc4 Nxf3+ 13. gxf3 Qe7+ 14. Be2 h6 15. Qxf7+ Kxf7 16. Kd1 Ba4+ 17. Ke1 Kg8 18. Rb1 c4 19. b3 Bc6 20. Kd1 Bd5 21. bxc4 Bc6 22. Ra1 Ba4+ 23. Ke1 Nh5 24. Rg1 Ng3 25. fxg3 Re8 26. Ba3 Qxe2# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "37"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. Nf3 d5 2. g3 Nf6 3. Bg2 Ne4 4. d3 Nf6 5. O-O Ng4 6. c4 dxc4 7. d4 a6 8. Nbd2 c3 9. bxc3 f5 10. e4 Nc6 11. Qe2 fxe4 12. Nxe4 Nxh2 13. Nxh2 Bf5 14. Ng5 h5 15. Bxc6+ bxc6 16. Re1 Bd7 17. Qf3 a5 18. Qf7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "38"]
+[White "B"]
+[Black "A"]
+[Result "0-1"]
+[TimeControl "movetime 200 ms"]
+
+1. Nf3 d5 2. g3 Nf6 3. d3 c5 4. Nbd2 Nc6 5. Rb1 e5 6. a4 e4 7. dxe4 dxe4 8. Bg2 exf3 9. exf3 Be6 10. Ra1 Be7 11. Rb1 Qd7 12. Ra1 Rd8 13. Rb1 h5 14. Kf1 h4 15. Ke1 Nb4 16. Ra1 h3 17. Bf1 c4 18. Be2 Qc6 19. Kf1 O-O 20. Ra3 Bc5 21. Kg1 Rxd2 22. Bxd2 Rd8 23. Bxc4 Bxc4 24. Qc1 Nbd5 25. Qd1 Bxa3 26. bxa3 Qa6 27. Qe2 Bxe2 28. c3 Ne3 29. Bxe3 Rd1# 0-1
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "39"]
+[White "A"]
+[Black "B"]
+[Result "1-0"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 e5 2. f4 exf4 3. Nf3 Bb4 4. Nc3 Bxc3 5. dxc3 a5 6. Bxf4 Ne7 7. Qd4 b5 8. Qxg7 Ng6 9. Bxb5 c6 10. Bg5 f6 11. Bxf6 Qc7 12. Be2 Qf4 13. Bg5 Qxe4 14. Qf6 Qxc2 15. Qd8+ Kf7 16. Qf6+ Kg8 17. Nd4 Qa4 18. O-O d5 19. Qf7# 1-0
+
+[Event "match porte 5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "40"]
+[White "B"]
+[Black "A"]
+[Result "1/2-1/2"]
+[TimeControl "movetime 200 ms"]
+
+1. e4 e5 2. f4 exf4 3. Nc3 Qh4+ 4. Ke2 Nc6 5. Nf3 Qe7 6. Qe1 g5 7. Qf2 g4 8. Rb1 gxf3+ 9. Kxf3 Bg7 10. Kxf4 Qf6+ 11. Ke3 Qe6 12. b3 Bd4+ 13. Ke2 Bxf2 14. Kd1 Qg4+ 15. Ne2 Qg7 16. Rb2 Nce7 17. a3 b5 18. Rg1 d6 19. Rh1 Rb8 20. Rg1 Ra8 21. Rh1 Rb8 22. Rg1 Ra8 23. Rh1 1/2-1/2
+
